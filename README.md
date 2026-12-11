@@ -2,7 +2,7 @@
 
 Sio PDF is a native Swift app for macOS. It uses AppKit for the interface and Apple's PDFKit to read and write PDFs. Its bundled PDF helper uses qpdf to preserve form fields, page references, and encryption.
 
-## Download SioPDF
+## Download SioPDF App
 
 - [Download for macOS (.dmg)](https://github.com/Kur0sio/SioPDF/releases/download/1.2.0/SioPDF.1.2.0.Installer.dmg)
 - [Download for Windows (.exe)](https://github.com/Kur0sio/SioPDF/releases/download/1.2.0/SioPDF-Windows-x64-Setup.exe)
