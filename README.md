@@ -7,10 +7,10 @@ Sio PDF is a native Swift app for macOS. It uses AppKit for the interface and Ap
 - [Download for macOS (.dmg)](https://github.com/Kur0sio/SioPDF/releases/download/1.2.0/SioPDF.1.2.0.Installer.dmg)
 - [Download for Windows (.exe)](https://github.com/Kur0sio/SioPDF/releases/download/1.2.0/SioPDF-Windows-x64-Setup.exe)
 
-## install 
+## Install SioPDF
 ### Install on macOS
 
-With Homebrew:
+With [Homebrew](https://brew.sh):
 ```bash
 brew tap kur0sio/siopdf https://github.com/Kur0sio/SioPDF.git
 brew trust --cask kur0sio/siopdf/siopdf
