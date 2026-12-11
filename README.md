@@ -1,6 +1,6 @@
-# Folio PDF
+# Sio PDF
 
-Folio PDF is a native Swift app for macOS. It uses AppKit for the interface and Apple's PDFKit to read and write PDFs. Its bundled PDF helper uses qpdf to preserve form fields, page references, and encryption.
+Sio PDF is a native Swift app for macOS. It uses AppKit for the interface and Apple's PDFKit to read and write PDFs. Its bundled PDF helper uses qpdf to preserve form fields, page references, and encryption.
 
 ## Release Note 1.1.2
 
@@ -12,14 +12,14 @@ Folio PDF is a native Swift app for macOS. It uses AppKit for the interface and 
 
 ## Run from Xcode
 
-1. Open `FolioPDF.xcodeproj`.
-2. Select the **FolioPDF** scheme and **My Mac** as the run destination.
-3. Press **⌘R** to build and launch the app. The project and the VS Code build use the same files in `Sources/FolioPDF`.
+1. Open `SioPDF.xcodeproj`.
+2. Select the **SioPDF** scheme and **My Mac** as the run destination.
+3. Press **⌘R** to build and launch the app. The project and the VS Code build use the same files in `Sources/SioPDF`.
 
 ## Run from VS Code
 
 1. Open this folder in Visual Studio Code.
-2. Press **⇧⌘B** to run **Folio PDF: Build and Run**. The task builds, signs, and opens `dist/Folio PDF.app`.
+2. Press **⇧⌘B** to run **Sio PDF: Build and Run**. The task builds, signs, and opens `dist/Sio PDF.app`.
 3. Open a PDF with **⌘O**, choose one from **Recent PDFs**, or click **Create New PDF** to start with a writable page.
 
 Building requires Apple's Command Line Tools for Xcode. If they are missing, install them with `xcode-select --install`. You can also run `./scripts/build-app --open` from the project directory.
@@ -41,6 +41,6 @@ Building requires Apple's Command Line Tools for Xcode. If they are missing, ins
 - Use the **Page** menu or the toolbar’s ellipsis to rotate, reorder, insert, or delete pages.
 - Use **⌘Z** and **⇧⌘Z** to undo and redo edits. Press **⌘S** to save or **⇧⌘S** to save a separate copy.
 
-Folio prompts for the document password when needed and enables the operations allowed by the PDF. Saving an edited encrypted document preserves its original passwords and permissions.
+Sio prompts for the document password when needed and enables the operations allowed by the PDF. Saving an edited encrypted document preserves its original passwords and permissions.
 
 The universal helper in `Resources/QPDF` runs on Apple silicon and Intel Macs. Its source and rebuild script are in `scripts/pdf-helper`. The build script accepts the unpacked qpdf 12.4.2 and libjpeg-turbo 3.1.2 source directories and requires CMake and the Xcode command-line tools.
