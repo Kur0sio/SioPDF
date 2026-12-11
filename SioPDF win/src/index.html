@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; media-src 'self'; object-src 'none'">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SioPDF</title>
+  <link rel="icon" href="./assets/folio.png">
+  <link rel="stylesheet" href="./styles.css">
+  <script defer src="../node_modules/pdf-lib/dist/pdf-lib.min.js"></script>
+  <script defer src="../node_modules/ag-psd/dist/bundle.js"></script>
+  <script type="module" src="./app.mjs"></script>
+</head>
+<body>
+  <main id="welcome">
+    <section class="welcome-card">
+      <img src="./assets/folio.png" alt="" width="90" height="90">
+      <h1>SioPDF</h1>
+      <p>Read, mark up, and organize your PDFs.</p>
+      <div class="welcome-actions">
+        <button class="primary" data-action="open">Open PDF…</button>
+        <button data-action="new">Create New PDF</button>
+      </div>
+      <section id="recent-wrap" hidden aria-label="Recent PDFs"><h2>Recent PDFs</h2><div id="recent"></div></section>
+    </section>
+  </main>
+  <section id="workspace" hidden>
+    <header>
+      <div class="toolbar">
+        <div class="tool-group" id="file-tools"></div>
+        <div class="tool-group" id="markup-tools"></div>
+      </div>
+      <div id="format" class="format toolbar"></div>
+    </header>
+    <div id="body">
+      <aside id="sidebar">
+        <form id="search"><input id="query" type="search" placeholder="Search PDF" aria-label="Search PDF"><button title="Find next">↵</button></form>
+        <div id="page-tools"><strong>Pages</strong><button data-action="add-page" title="Add page" aria-label="Add page">＋</button><button data-action="delete-page" title="Delete page" aria-label="Delete page">−</button></div>
+        <div id="thumbs"></div>
+      </aside>
+      <div id="viewport" tabindex="0" aria-label="PDF pages"><div id="pages"></div></div>
+    </div>
+    <footer class="toolbar">
+      <div class="tool-group"><button data-action="previous" aria-label="Previous page">‹</button><input id="page-number" aria-label="Page number" inputmode="numeric"><span id="page-count"></span><button data-action="next" aria-label="Next page">›</button></div>
+      <output id="status" aria-live="polite"></output>
+      <div class="tool-group"><button data-action="fit" title="Fit to window">⤢</button><button data-action="zoom-out" title="Zoom out">−</button><input id="zoom" value="100%" aria-label="Zoom percentage" inputmode="numeric"><button data-action="zoom-in" title="Zoom in">＋</button></div>
+    </footer>
+  </section>
+  <div id="palette" class="floating" hidden></div>
+  <div id="context" class="floating" hidden></div>
+  <dialog id="dialog"><form method="dialog"><header><h2></h2><button value="cancel" aria-label="Close">×</button></header><div class="dialog-body"></div><div class="dialog-actions"></div></form></dialog>
+  <div id="toast" role="status" hidden></div>
+</body>
+</html>
