@@ -1,0 +1,51 @@
+#!/bin/zsh
+set -euo pipefail
+
+project_dir="$(cd "$(dirname "$0")/.." && pwd)"
+output_dir="${FOLIO_OUTPUT_DIR:-$project_dir/dist}"
+scratch_dir="${FOLIO_BUILD_DIR:-$project_dir/.build}"
+app="$output_dir/SioPDF.app"
+
+mkdir -p "$scratch_dir" "$app/Contents/MacOS" "$app/Contents/Helpers" "$app/Contents/Resources/QPDF"
+architectures="${FOLIO_MAC_ARCHS:-$(uname -m)}"
+targets=( "${(@s:,:)architectures}" )
+binaries=()
+for arch in "${targets[@]}"; do
+    [[ "$arch" == arm64 || "$arch" == x86_64 ]] || { print -u2 "Unsupported architecture: $arch"; exit 1; }
+    binary="$scratch_dir/SioPDF-$arch"
+    xcrun swiftc -O -swift-version 5 -module-name SioPDF \
+        -target "$arch-apple-macosx13.0" \
+        -sdk "$(xcrun --sdk macosx --show-sdk-path)" \
+        -module-cache-path "$scratch_dir/ModuleCache-$arch" \
+        "$project_dir"/Sources/SioPDF/*.swift -o "$binary"
+    binaries+=( "$binary" )
+done
+if (( ${#binaries[@]} > 1 )); then
+    xcrun lipo -create "${binaries[@]}" -output "$app/Contents/MacOS/SioPDF"
+else
+    install -m 755 "${binaries[1]}" "$app/Contents/MacOS/SioPDF"
+fi
+for notice in "$project_dir"/Resources/QPDF/*; do
+    if [[ "${notice:t}" != folio-pdf ]]; then
+        install -m 644 "$notice" "$app/Contents/Resources/QPDF/"
+    fi
+done
+rm -f "$app/Contents/Resources/QPDF/folio-pdf"
+install -m 755 "$project_dir/Resources/QPDF/folio-pdf" "$app/Contents/Helpers/folio-pdf"
+codesign --force --sign - --identifier app.foliopdf.desktop.pdf-helper "$app/Contents/Helpers/folio-pdf"
+install -m 644 "$project_dir/Info.plist" "$app/Contents/Info.plist"
+install -m 644 "$project_dir/Resources/PhotoEditingTutorial.mp4" "$app/Contents/Resources/PhotoEditingTutorial.mp4"
+install -m 644 "$project_dir/Resources/PrintedAnswersTutorial.mp4" "$app/Contents/Resources/PrintedAnswersTutorial.mp4"
+install -m 644 "$project_dir/Resources/Folio.icns" "$app/Contents/Resources/Folio.icns"
+# Finder can attach metadata to an existing bundle, which codesign rejects.
+for attribute in com.apple.FinderInfo com.apple.ResourceFork; do
+    if xattr -p "$attribute" "$app" >/dev/null 2>&1; then
+        xattr -d "$attribute" "$app"
+    fi
+done
+codesign --force --sign - "$app"
+print -r -- "$app"
+
+if [[ "${1:-}" == "--open" ]]; then
+    open "$app"
+fi

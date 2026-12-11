@@ -1,0 +1,24 @@
+#!/bin/bash
+set -euo pipefail
+qpdf_src="$(cd "${1:?Supply the unpacked qpdf 12.4.2 directory}" && pwd)"
+jpeg_src="$(cd "${2:?Supply the unpacked libjpeg-turbo 3.1.2 directory}" && pwd)"
+here="$(cd "$(dirname "$0")" && pwd)"
+scratch="$(mktemp -d)"
+trap 'rm -rf "$scratch"' EXIT
+for arch in arm64 x86_64; do
+    jpeg="$scratch/jpeg-$arch"
+    qpdf="$scratch/qpdf-$arch"
+    flags=(-DCMAKE_OSX_ARCHITECTURES="$arch" -DCMAKE_OSX_DEPLOYMENT_TARGET=13.0 -DCMAKE_BUILD_TYPE=Release)
+    cmake -S "$jpeg_src" -B "$jpeg" "${flags[@]}" -DWITH_SIMD=OFF -DENABLE_SHARED=OFF -DWITH_TURBOJPEG=OFF
+    cmake --build "$jpeg" --target jpeg-static --parallel 4
+    cp "$jpeg_src"/src/{jpeglib.h,jmorecfg.h,jerror.h} "$jpeg/"
+    cmake -S "$qpdf_src" -B "$qpdf" "${flags[@]}" -DBUILD_SHARED_LIBS=OFF -DBUILD_STATIC_LIBS=ON \
+        -DUSE_IMPLICIT_CRYPTO=OFF -DREQUIRE_CRYPTO_NATIVE=ON -DLIBJPEG_H_PATH="$jpeg" -DLIBJPEG_LIB_PATH="$jpeg/libjpeg.a"
+    cmake --build "$qpdf" --target qpdf --parallel 4
+    xcrun clang++ -std=c++20 -arch "$arch" -mmacosx-version-min=13.0 -O2 -I "$qpdf_src/include" "$here/main.cc" \
+        "$qpdf/libqpdf/libqpdf.a" "$jpeg/libjpeg.a" -lz -o "$scratch/helper-$arch"
+done
+xcrun lipo -create "$scratch/helper-arm64" "$scratch/helper-x86_64" -output "$scratch/folio-pdf"
+strip -x "$scratch/folio-pdf"
+codesign -f -s - "$scratch/folio-pdf"
+install -m 755 "$scratch/folio-pdf" "$here/../../Resources/QPDF/folio-pdf"
