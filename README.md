@@ -9,11 +9,11 @@ Sio PDF is a native Swift app for macOS. It uses AppKit for the interface and Ap
 
 ## Release Note 1.2.0
 
-1- Fixed Bugs and Lags
-2- Mark and clear checkboxes in PDF tables across multiple pages.
-3- Type directly on writable pages. The view follows your cursor, and pressing Return on the last writable line adds a new page.
-4- Reorder or delete pages from the sidebar, and enter an exact zoom percentage in the bottom bar.
-5- Updater was add for future releases.
+1. Fixed Bugs and Lags
+2. Mark and clear checkboxes in PDF tables across multiple pages.
+3. Type directly on writable pages. The view follows your cursor, and pressing Return on the last writable line adds a new page.
+4. Reorder or delete pages from the sidebar, and enter an exact zoom percentage in the bottom bar.
+5. Updater was add for future releases.
 
 ## Run from Xcode
 
