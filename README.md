@@ -2,13 +2,18 @@
 
 Sio PDF is a native Swift app for macOS. It uses AppKit for the interface and Apple's PDFKit to read and write PDFs. Its bundled PDF helper uses qpdf to preserve form fields, page references, and encryption.
 
-## Release Note 1.1.2
+## Download SioPDF
+
+- [Download for macOS (.dmg)](https://github.com/Kur0sio/SioPDF/releases/download/1.2.0/SioPDF.1.2.0.Installer.dmg)
+- [Download for Windows (.exe)](https://github.com/Kur0sio/SioPDF/releases/download/1.2.0/SioPDF-Windows-x64-Setup.exe)
+
+## Release Note 1.2.0
 
 1- Fixed Bugs and Lags
 2- Mark and clear checkboxes in PDF tables across multiple pages.
 3- Type directly on writable pages. The view follows your cursor, and pressing Return on the last writable line adds a new page.
 4- Reorder or delete pages from the sidebar, and enter an exact zoom percentage in the bottom bar.
-5- Install on Apple silicon Macs with the redesigned drag-to-Applications .dmg.
+5- Updater was add for future releases.
 
 ## Run from Xcode
 
