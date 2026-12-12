@@ -80,6 +80,6 @@ See the [Windows build instructions](SioPDF%20win/README.md#build-or-run-from-so
 
 ## Report an issue
 
-Include the SioPDF version, your operating system version, and the steps to reproduce the issue. If it only happens with a specific PDF, attach a sample with personal information removed.
+Include the SioPDF version, your operating system version, and the steps to reproduce the issue. If it only happens with a specific PDF, attach a sample with personal information removed. 
 
 [Open a GitHub issue](https://github.com/Kur0sio/SioPDF/issues/new)
