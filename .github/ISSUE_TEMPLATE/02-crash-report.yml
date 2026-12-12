@@ -1,0 +1,29 @@
+name: Crash report
+description: Report SioPDF closing unexpectedly or becoming unresponsive.
+body:
+  - type: input
+    id: system
+    attributes:
+      label: Operating system and version
+      placeholder: macOS 15.1 on Apple silicon or Windows 11 24H2
+    validations:
+      required: true
+  - type: input
+    id: app-version
+    attributes:
+      label: SioPDF version
+      placeholder: "1.2.0"
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: What were you doing when it crashed?
+      description: Describe what happened and whether you can reproduce it.
+    validations:
+      required: true
+  - type: textarea
+    id: crash-details
+    attributes:
+      label: Crash log or error message
+      description: Paste or attach any available log after removing personal information and file paths.
