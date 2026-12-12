@@ -1,5 +1,6 @@
 name: Suggest an idea
 description: Suggest a new feature or an improvement to SioPDF.
+labels: [enhancement]
 body:
   - type: textarea
     id: problem
