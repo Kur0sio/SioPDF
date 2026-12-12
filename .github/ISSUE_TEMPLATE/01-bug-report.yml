@@ -1,5 +1,6 @@
 name: Bug report
 description: Report something in SioPDF that does not work as expected.
+labels: [bug]
 body:
   - type: dropdown
     id: system
@@ -57,3 +58,10 @@ body:
     attributes:
       label: Screenshots or sample PDF
       description: If possible, attach a screenshot or a sample PDF with personal information removed.
+  - type: checkboxes
+    id: duplicate-check
+    attributes:
+      label: Before you send it
+      options:
+        - label: "I checked the [open issues](https://github.com/Kur0sio/SioPDF/issues?q=is%3Aissue+is%3Aopen) and couldn't find this bug."
+          required: true
