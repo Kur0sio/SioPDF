@@ -1,5 +1,6 @@
 name: Crash report
 description: Report SioPDF closing unexpectedly or becoming unresponsive.
+labels: [Crash]
 body:
   - type: input
     id: system
