@@ -30,7 +30,7 @@ brew install --cask siopdf
 
 ### Windows via WinGet
 
-Use Windows Setup while the [WinGet submission](https://github.com/microsoft/winget-pkgs/pull/503859) is under review. Once the package is published, install it from PowerShell with the following command.
+Use Windows Setup while the [WinGet 1.3.1 submission](https://github.com/microsoft/winget-pkgs/pull/503944) is under review. Once the package is published, install it from PowerShell with the following command.
 
 ```powershell
 winget install --id Kur0sio.SioPDF --exact
