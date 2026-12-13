@@ -8,7 +8,7 @@ let package = Package(
         .executableTarget(
             name: "SioPDF", path: ".",
             exclude: ["SioPDF.xcodeproj", "scripts", "Tests", "Info.plist", "README.md", "RELEASING.md", "Resources/Folio.icns"],
-            sources: ["Sources/SioPDF"], resources: [.copy("Resources/QPDF"), .copy("Resources/PhotoEditingTutorial.mp4"), .copy("Resources/PrintedAnswersTutorial.mp4")]
+            sources: ["Sources/SioPDF"], resources: [.copy("Resources/QPDF"), .copy("Resources/PhotoEditingTutorial.mp4"), .copy("Resources/PrintedAnswersTutorial.mp4"), .copy("Resources/InterfaceTranslations.json")]
         ),
         .testTarget(name: "SioPDFTests", dependencies: ["SioPDF"], resources: [.copy("Fixtures")])
     ]

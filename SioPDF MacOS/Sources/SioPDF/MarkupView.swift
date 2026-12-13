@@ -1296,6 +1296,7 @@ final class MarkupView: PDFView, NSTextFieldDelegate, NSTextViewDelegate {
     }
 
     func control(_ control: NSControl, textView: NSTextView, doCommandBy command: Selector) -> Bool {
+        guard !textView.hasMarkedText() else { return false }
         let isEditingList = inlineEdit?.style?.listKind != nil
         switch command {
         case #selector(NSResponder.cancelOperation(_:)): discardInlineEdit()
@@ -1496,7 +1497,7 @@ private final class PageBodyEditor: NSTextView {
     required init?(coder: NSCoder) { fatalError("PageBodyEditor uses code-based layout") }
 
     override func insertNewline(_ sender: Any?) {
-        if pdfView?.continueWritingIfFull(in: self) != true { super.insertNewline(sender) }
+        if hasMarkedText() || pdfView?.continueWritingIfFull(in: self) != true { super.insertNewline(sender) }
     }
 
     func insertionLine() -> CGRect? {

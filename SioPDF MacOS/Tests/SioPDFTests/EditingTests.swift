@@ -21,12 +21,12 @@ final class EditingTests: XCTestCase {
         }
         let views = subviews(in: root)
         let buttons = views.compactMap { $0 as? NSButton }
-        let open = try XCTUnwrap(buttons.first { $0.title == "Open PDF…" })
-        let create = try XCTUnwrap(buttons.first { $0.title == "Create New PDF" })
-        XCTAssertFalse(buttons.contains { $0.title == "Recent PDFs" })
+        let open = try XCTUnwrap(buttons.first { $0.title == AppLanguage.text("Open File…") })
+        let create = try XCTUnwrap(buttons.first { $0.title == AppLanguage.text("Create New PDF") })
+        XCTAssertFalse(buttons.contains { $0.title == AppLanguage.text("Recent PDFs") })
         let table = try XCTUnwrap(views.first { $0 is NSTableView } as? NSTableView)
         let scroll = try XCTUnwrap(table.enclosingScrollView)
-        let empty = try XCTUnwrap(views.compactMap { $0 as? NSTextField }.first { $0.stringValue == "No recent PDFs" })
+        let empty = try XCTUnwrap(views.compactMap { $0 as? NSTextField }.first { $0.stringValue == AppLanguage.text("No recent PDFs") })
         app.refreshRecentPDFs([])
         XCTAssertTrue(scroll.isHidden)
         XCTAssertFalse(empty.isHidden)
@@ -543,10 +543,10 @@ final class EditingTests: XCTestCase {
             }
             let views = descendants(of: root)
             func button(_ label: String) throws -> NSButton {
-                try XCTUnwrap(views.compactMap { $0 as? NSButton }.first { $0.accessibilityLabel() == label }, label)
+                try XCTUnwrap(views.compactMap { $0 as? NSButton }.first { $0.accessibilityLabel() == AppLanguage.text(label) }, label)
             }
             func frame(_ view: NSView) -> CGRect { root.convert(view.bounds, from: view) }
-            let open = try button("Open PDF")
+            let open = try button("Open File")
             let redo = try button("Redo")
             let highlight = try button("Highlight")
             let actions = try button("Page Actions")

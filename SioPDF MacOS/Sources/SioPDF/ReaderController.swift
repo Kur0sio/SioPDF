@@ -35,7 +35,7 @@ final class ReaderController: NSViewController, NSTableViewDataSource, NSTableVi
     private let search = NSSearchField()
     private let table = NSTableView()
     private let scroll = NSScrollView()
-    private let section = NSTextField(labelWithString: "Pages")
+    private let section = NSTextField(labelWithString: AppLanguage.text("Pages"))
     private let clearSearch = NSButton(title: "Clear", target: nil, action: nil)
     private static let pageDragType = NSPasteboard.PasteboardType("app.foliopdf.sidebar-page")
     private weak var addPageButton: NSButton?
@@ -47,7 +47,7 @@ final class ReaderController: NSViewController, NSTableViewDataSource, NSTableVi
     private let status = NSTextField(labelWithString: "")
     private let zoom = NSTextField()
     private let tools = NSSegmentedControl(
-        labels: ReaderController.basicTools.map(\.rawValue), trackingMode: .selectOne, target: nil, action: nil
+        labels: ReaderController.basicTools.map { AppLanguage.text($0.rawValue) }, trackingMode: .selectOne, target: nil, action: nil
     )
     private var thumbnails: [Int: NSImage] = [:]
     private var matches: [PDFSelection] = []
@@ -109,6 +109,7 @@ final class ReaderController: NSViewController, NSTableViewDataSource, NSTableVi
         let toolbar = makeToolbar()
         let footer = makeFooter()
         configureSidebar()
+        pdfView.userInterfaceLayoutDirection = .leftToRight
         pdfView.displayMode = .singlePageContinuous
         pdfView.backgroundColor = .windowBackgroundColor
         pdfView.pageShadowsEnabled = true
@@ -155,13 +156,13 @@ final class ReaderController: NSViewController, NSTableViewDataSource, NSTableVi
             try self?.document.writePageBody(text, on: page, annotation: annotation)
         }
         pdfView.onPageWritingFull = { [weak self] in
-            self?.status.stringValue = "This page is full. Use New Page in the sidebar to continue."
+            self?.status.stringValue = AppLanguage.text("This page is full. Use New Page in the sidebar to continue.")
             NSSound.beep()
         }
         pdfView.onContinuePageWriting = { [weak self] page, attributes in
             guard let self else { return }
             guard self.document.canAssemble else {
-                self.status.stringValue = "This page is full. This PDF restricts adding pages."
+                self.status.stringValue = AppLanguage.text("This page is full. This PDF restricts adding pages.")
                 NSSound.beep()
                 return
             }
@@ -207,6 +208,7 @@ final class ReaderController: NSViewController, NSTableViewDataSource, NSTableVi
         content.spacing = 0
         content.translatesAutoresizingMaskIntoConstraints = false
         root.addSubview(content)
+        AppLanguage.applyLayout(to: root, excluding: canvas)
         NSLayoutConstraint.activate([
             content.leadingAnchor.constraint(equalTo: root.leadingAnchor),
             content.trailingAnchor.constraint(equalTo: root.trailingAnchor),
@@ -264,10 +266,11 @@ final class ReaderController: NSViewController, NSTableViewDataSource, NSTableVi
     }
 
     private func makeToolbar() -> NSView {
-        let open = iconButton("folder", "Open PDF", #selector(openPDF))
+        let open = iconButton("folder", "Open File", #selector(openPDF))
         let save = iconButton("square.and.arrow.down", "Save PDF", #selector(savePDF))
         saveButton = save
-        let sidebarButton = iconButton("sidebar.left", "Show or Hide Sidebar", #selector(toggleSidebar))
+        let sidebarSymbol = AppLanguage.layoutDirection() == .rightToLeft ? "sidebar.right" : "sidebar.left"
+        let sidebarButton = iconButton(sidebarSymbol, "Show or Hide Sidebar", #selector(toggleSidebar))
         let undo = iconButton("arrow.uturn.backward", "Undo", #selector(undoChange))
         let redo = iconButton("arrow.uturn.forward", "Redo", #selector(redoChange))
         undoButton = undo
@@ -405,6 +408,7 @@ final class ReaderController: NSViewController, NSTableViewDataSource, NSTableVi
         content.edgeInsets = NSEdgeInsets(top: 8, left: 8, bottom: 8, right: 8)
         content.translatesAutoresizingMaskIntoConstraints = false
         panel.addSubview(content)
+        AppLanguage.applyLayout(to: panel)
         NSLayoutConstraint.activate([
             content.leadingAnchor.constraint(equalTo: panel.leadingAnchor),
             content.trailingAnchor.constraint(equalTo: panel.trailingAnchor),
@@ -480,7 +484,7 @@ final class ReaderController: NSViewController, NSTableViewDataSource, NSTableVi
             return
         }
         let buttons = EraseMode.allCases.enumerated().map { index, mode in
-            let button = NSButton(title: mode.rawValue, target: self, action: #selector(chooseEraseMode))
+            let button = NSButton(title: AppLanguage.text(mode.rawValue), target: self, action: #selector(chooseEraseMode))
             button.bezelStyle = .rounded
             button.tag = index
             return button
@@ -526,6 +530,7 @@ final class ReaderController: NSViewController, NSTableViewDataSource, NSTableVi
         let content = NSViewController()
         content.view = NSView()
         content.view.addSubview(layout)
+        AppLanguage.applyLayout(to: content.view)
         layout.translatesAutoresizingMaskIntoConstraints = false
         NSLayoutConstraint.activate([
             layout.leadingAnchor.constraint(equalTo: content.view.leadingAnchor, constant: Self.swatchPadding.left),
@@ -650,8 +655,9 @@ final class ReaderController: NSViewController, NSTableViewDataSource, NSTableVi
         status.textColor = .secondaryLabelColor
         status.lineBreakMode = .byTruncatingTail
         status.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-        let previous = iconButton("chevron.left", "Previous Page", #selector(previousPage))
-        let next = iconButton("chevron.right", "Next Page", #selector(nextPage))
+        let rtl = AppLanguage.layoutDirection() == .rightToLeft
+        let previous = iconButton(rtl ? "chevron.right" : "chevron.left", "Previous Page", #selector(previousPage))
+        let next = iconButton(rtl ? "chevron.left" : "chevron.right", "Next Page", #selector(nextPage))
         let fit = iconButton("arrow.up.left.and.arrow.down.right", "Fit to Window", #selector(fitPage))
         let zoomOut = iconButton("minus.magnifyingglass", "Zoom Out", #selector(zoomOut))
         let zoomIn = iconButton("plus.magnifyingglass", "Zoom In", #selector(zoomIn))
@@ -674,7 +680,8 @@ final class ReaderController: NSViewController, NSTableViewDataSource, NSTableVi
         sidebar.alignment = .leading
         sidebar.spacing = 8
         sidebar.edgeInsets = NSEdgeInsets(top: 14, left: 12, bottom: 10, right: 12)
-        search.placeholderString = "Search PDF"
+        search.placeholderString = AppLanguage.text("Search PDF")
+        search.alignment = .natural
         search.sendsWholeSearchString = true
         search.target = self
         search.action = #selector(runSearch)
@@ -731,8 +738,8 @@ final class ReaderController: NSViewController, NSTableViewDataSource, NSTableVi
         let button = NSButton(image: image, target: self, action: action)
         button.bezelStyle = .texturedRounded
         button.controlSize = .regular
-        button.toolTip = label
-        button.setAccessibilityLabel(label)
+        button.toolTip = AppLanguage.text(label)
+        button.setAccessibilityLabel(AppLanguage.text(label))
         button.widthAnchor.constraint(equalToConstant: 32).isActive = true
         return button
     }
@@ -877,7 +884,7 @@ final class ReaderController: NSViewController, NSTableViewDataSource, NSTableVi
         if let activeWritingPage, activeWritingPage !== pdfView.currentPage { stopWriting() }
         deletePageButton?.isEnabled = document.canAssemble && document.pdf.pageCount > 1 && pageIndex != nil
         pageField.stringValue = pageIndex.map { String($0 + 1) } ?? ""
-        pageCount.stringValue = "of \(document.pdf.pageCount)"
+        pageCount.stringValue = String.localizedStringWithFormat(AppLanguage.text("of %ld"), document.pdf.pageCount)
         syncSidebar()
     }
 
@@ -913,7 +920,9 @@ final class ReaderController: NSViewController, NSTableViewDataSource, NSTableVi
         RunLoop.main.add(timer, forMode: .common)
     }
 
-    @objc private func openPDF() { NSDocumentController.shared.openDocument(nil) }
+    @objc private func openPDF() {
+        (NSApp.delegate as? FolioApp)?.openDocument()
+    }
     @objc private func savePDF() { document.save(nil) }
     @objc func toggleSidebar() { sidebar.isHidden.toggle() }
     @objc func focusSearch() {
@@ -1021,7 +1030,7 @@ final class ReaderController: NSViewController, NSTableViewDataSource, NSTableVi
         if searchActive {
             let match = matches[row]
             let number = match.pages.first.map { document.pdf.index(for: $0) + 1 } ?? 1
-            let location = NSTextField(labelWithString: "Page \(number)")
+            let location = NSTextField(labelWithString: String.localizedStringWithFormat(AppLanguage.text("Page %ld"), number))
             location.font = .systemFont(ofSize: 11, weight: .semibold)
             let context = match.string ?? ""
             let detail = NSTextField(labelWithString: context.components(separatedBy: .newlines).joined(separator: " "))
@@ -1040,7 +1049,7 @@ final class ReaderController: NSViewController, NSTableViewDataSource, NSTableVi
         preview.imageScaling = .scaleProportionallyUpOrDown
         preview.widthAnchor.constraint(equalToConstant: 134).isActive = true
         preview.heightAnchor.constraint(equalToConstant: 94).isActive = true
-        let label = NSTextField(labelWithString: "Page \(row + 1)")
+        let label = NSTextField(labelWithString: String.localizedStringWithFormat(AppLanguage.text("Page %ld"), row + 1))
         label.font = .monospacedDigitSystemFont(ofSize: 11, weight: .medium)
         return makeCell([preview, label], alignment: .centerX)
     }
@@ -1053,6 +1062,7 @@ final class ReaderController: NSViewController, NSTableViewDataSource, NSTableVi
         content.spacing = 2
         content.translatesAutoresizingMaskIntoConstraints = false
         cell.addSubview(content)
+        AppLanguage.applyLayout(to: cell)
         NSLayoutConstraint.activate([
             content.centerYAnchor.constraint(equalTo: cell.centerYAnchor),
             content.leadingAnchor.constraint(equalTo: cell.leadingAnchor, constant: 8),
@@ -1161,13 +1171,13 @@ final class ReaderController: NSViewController, NSTableViewDataSource, NSTableVi
 
     private func updateToolStatus() {
         if activeWritingPage != nil {
-            status.stringValue = "Type directly on the page. Use New Page to continue on another page."
+            status.stringValue = AppLanguage.text("Type directly on the page. Use New Page to continue on another page.")
         } else if canAutomaticallyHighlight {
-            status.stringValue = "Highlight is on. Select text to highlight it."
+            status.stringValue = AppLanguage.text("Highlight is on. Select text to highlight it.")
         } else if pdfView.tool == .eraser, pdfView.eraseMode == .drag {
-            status.stringValue = "Hold and drag across annotations to erase them."
+            status.stringValue = AppLanguage.text("Hold and drag across annotations to erase them.")
         } else {
-            status.stringValue = document.canSave ? pdfView.tool.hint : "Read-only PDF"
+            status.stringValue = document.canSave ? pdfView.tool.hint : AppLanguage.text("Read-only PDF")
         }
     }
 
@@ -1262,12 +1272,12 @@ final class ReaderController: NSViewController, NSTableViewDataSource, NSTableVi
         guard document.canAnnotate else { return nil }
         let menu = NSMenu()
         let target = PhotoTarget(page: page, annotation: annotation)
-        let edit = NSMenuItem(title: "Edit Photo…", action: #selector(editPhotoFromMenu(_:)), keyEquivalent: "")
+        let edit = NSMenuItem(title: AppLanguage.text("Edit Photo…"), action: #selector(editPhotoFromMenu(_:)), keyEquivalent: "")
         edit.image = NSImage(systemSymbolName: "crop", accessibilityDescription: nil)
         edit.target = self
         edit.representedObject = target
         menu.addItem(edit)
-        let delete = NSMenuItem(title: "Delete Photo", action: #selector(deletePhotoFromMenu(_:)), keyEquivalent: "")
+        let delete = NSMenuItem(title: AppLanguage.text("Delete Photo"), action: #selector(deletePhotoFromMenu(_:)), keyEquivalent: "")
         delete.image = NSImage(systemSymbolName: "trash", accessibilityDescription: nil)
         delete.target = self
         delete.representedObject = target
@@ -1304,7 +1314,7 @@ final class ReaderController: NSViewController, NSTableViewDataSource, NSTableVi
         guard document.canAnnotate else { return nil }
         let menu = NSMenu()
         if document.pdf.allowsCopying, pdfView.currentSelection?.string?.isEmpty == false {
-            let copy = NSMenuItem(title: "Copy", action: #selector(copyPageSelection), keyEquivalent: "")
+            let copy = NSMenuItem(title: AppLanguage.text("Copy"), action: #selector(copyPageSelection), keyEquivalent: "")
             copy.target = self
             copy.image = NSImage(systemSymbolName: "doc.on.doc", accessibilityDescription: nil)
             menu.addItem(copy)
@@ -1324,9 +1334,9 @@ final class ReaderController: NSViewController, NSTableViewDataSource, NSTableVi
         let entries = (try? signatureStore().signatures()) ?? []
         let hasSavedSignature = !entries.isEmpty
         if hasSavedSignature {
-            let insert = NSMenuItem(title: "Insert Signature", action: nil, keyEquivalent: "")
+            let insert = NSMenuItem(title: AppLanguage.text("Insert Signature"), action: nil, keyEquivalent: "")
             insert.image = NSImage(systemSymbolName: "signature", accessibilityDescription: nil)
-            let saved = NSMenu(title: "Insert Signature")
+            let saved = NSMenu(title: AppLanguage.text("Insert Signature"))
             for entry in entries {
                 let item = NSMenuItem(title: entry.name, action: #selector(insertSignature(_:)), keyEquivalent: "")
                 item.target = self
@@ -1337,13 +1347,13 @@ final class ReaderController: NSViewController, NSTableViewDataSource, NSTableVi
             menu.addItem(insert)
             menu.addItem(.separator())
         }
-        let draw = NSMenuItem(title: hasSavedSignature ? "Draw New Signature…" : "Create Signature…",
+        let draw = NSMenuItem(title: AppLanguage.text(hasSavedSignature ? "Draw New Signature…" : "Create Signature…"),
                               action: #selector(drawSignatureFromMenu(_:)), keyEquivalent: "")
         draw.target = self
         draw.image = NSImage(systemSymbolName: "signature", accessibilityDescription: nil)
         draw.representedObject = placement
         menu.addItem(draw)
-        let file = NSMenuItem(title: "Import Signature…", action: #selector(importSignatureFromMenu(_:)), keyEquivalent: "")
+        let file = NSMenuItem(title: AppLanguage.text("Import Signature…"), action: #selector(importSignatureFromMenu(_:)), keyEquivalent: "")
         file.target = self
         file.image = NSImage(systemSymbolName: "square.and.arrow.down", accessibilityDescription: nil)
         file.representedObject = placement
@@ -1401,7 +1411,7 @@ final class ReaderController: NSViewController, NSTableViewDataSource, NSTableVi
     private func drawSignature(at placement: PagePlacement?) {
         guard document.canAnnotate, let window = view.window else { return }
         let alert = NSAlert()
-        alert.messageText = "Draw Signature"
+        alert.messageText = AppLanguage.text("Draw Signature")
         alert.informativeText = "Draw your signature with the mouse or trackpad. SioPDF saves it on this Mac for reuse."
         let save = alert.addButton(withTitle: "Continue")
         alert.addButton(withTitle: "Cancel")
@@ -1431,7 +1441,7 @@ final class ReaderController: NSViewController, NSTableViewDataSource, NSTableVi
                                previousName: String = "", validation: SignatureNameError? = nil) {
         guard let window = view.window else { return }
         let alert = NSAlert()
-        alert.messageText = "Name Signature"
+        alert.messageText = AppLanguage.text("Name Signature")
         alert.informativeText = validation?.localizedDescription ?? "Choose a name to find this signature later."
         alert.addButton(withTitle: "Save Signature")
         alert.addButton(withTitle: "Cancel")
@@ -1488,11 +1498,11 @@ final class ReaderController: NSViewController, NSTableViewDataSource, NSTableVi
         }
         guard tool == .note, let window = view.window else { return }
         let alert = NSAlert()
-        alert.messageText = "Add Note"
+        alert.messageText = AppLanguage.text("Add Note")
         alert.addButton(withTitle: "Add")
         alert.addButton(withTitle: "Cancel")
         let input = NSTextField(frame: NSRect(x: 0, y: 0, width: 340, height: 24))
-        input.placeholderString = "Note"
+        input.placeholderString = AppLanguage.text("Note")
         alert.accessoryView = input
         alert.window.initialFirstResponder = input
         alert.beginSheetModal(for: window) { [weak self] response in
@@ -1512,7 +1522,7 @@ final class ReaderController: NSViewController, NSTableViewDataSource, NSTableVi
             text.isEditable = false
             text.drawsBackground = false
             text.textContainerInset = NSSize(width: 10, height: 9)
-            text.setAccessibilityLabel("Note")
+            text.setAccessibilityLabel(AppLanguage.text("Note"))
         }
         scroll.drawsBackground = false
         let measured = ((note.contents ?? "") as NSString).boundingRect(
@@ -1605,7 +1615,7 @@ final class ReaderController: NSViewController, NSTableViewDataSource, NSTableVi
             ("Delete Current Page", #selector(deletePage), canEdit && document.pdf.pageCount > 1)
         ]
         for (title, action, enabled) in actions {
-            let item = NSMenuItem(title: title, action: action, keyEquivalent: "")
+            let item = NSMenuItem(title: AppLanguage.text(title), action: action, keyEquivalent: "")
             item.target = self
             item.isEnabled = enabled
             menu.addItem(item)
@@ -1653,7 +1663,7 @@ extension NSSegmentedControl {
         control.segmentStyle = .rounded
         control.setWidth(30, forSegment: 0)
         control.setToolTip(label, forSegment: 0)
-        control.setAccessibilityLabel(label)
+        control.setAccessibilityLabel(AppLanguage.text(label))
         return control
     }
 }
@@ -1676,7 +1686,7 @@ private final class MarkupToggleButton: NSButton {
         self.target = target
         self.action = action
         setButtonType(.pushOnPushOff)
-        setAccessibilityLabel(label)
+        setAccessibilityLabel(AppLanguage.text(label))
         translatesAutoresizingMaskIntoConstraints = false
         widthAnchor.constraint(equalToConstant: Self.buttonSize.width).isActive = true
         heightAnchor.constraint(equalToConstant: Self.buttonSize.height).isActive = true
@@ -1768,14 +1778,14 @@ private final class PenWidthPreview: NSView {
 extension MarkupTool {
     var hint: String {
         switch self {
-        case .replace: return "Click text to edit it. Return applies the change. Escape cancels."
-        case .pointer: return "Select text or click a printed answer box or circle to mark it."
-        case .note: return "Click the page to place a note."
-        case .text: return "Click the page and type. Press Return or click outside to finish."
-        case .ink: return "Drag on the page to draw."
-        case .eraser: return "Click an annotation to remove it."
-        case .photo: return "Click the page to place the photo."
-        case .signature: return "Click the page to place the signature."
+        case .replace: return AppLanguage.text("Click text to edit it. Return applies the change. Escape cancels.")
+        case .pointer: return AppLanguage.text("Select text or click a printed answer box or circle to mark it.")
+        case .note: return AppLanguage.text("Click the page to place a note.")
+        case .text: return AppLanguage.text("Click the page and type. Press Return or click outside to finish.")
+        case .ink: return AppLanguage.text("Drag on the page to draw.")
+        case .eraser: return AppLanguage.text("Click an annotation to remove it.")
+        case .photo: return AppLanguage.text("Click the page to place the photo.")
+        case .signature: return AppLanguage.text("Click the page to place the signature.")
         }
     }
 }
@@ -1836,9 +1846,9 @@ private final class TextFormattingBar: NSStackView {
             addArrangedSubview(fontRow)
         }
         configure(presets, label: "Text Style", width: compact ? 104 : 126, in: fontRow, action: #selector(changePreset))
-        presets.addItems(withTitles: TextBoxStyle.Preset.allCases.map(\.rawValue))
+        presets.addItems(withTitles: TextBoxStyle.Preset.allCases.map { AppLanguage.text($0.rawValue) })
         configure(families, label: "Font Family", width: compact ? 112 : 138, in: fontRow, action: #selector(changeFamily))
-        families.addItems(withTitles: ["System"] + NSFontManager.shared.availableFontFamilies.sorted())
+        families.addItems(withTitles: [AppLanguage.text("System")] + NSFontManager.shared.availableFontFamilies.sorted())
         configure(sizes, label: "Font Size", width: 56, in: fontRow, action: #selector(changeSize))
         sizes.addItems(withTitles: regularSizes.map(String.init))
         if compact {
@@ -1899,8 +1909,8 @@ private final class TextFormattingBar: NSStackView {
     private func configure(_ popup: NSPopUpButton, label: String, width: CGFloat, in row: NSStackView, action: Selector) {
         popup.target = self
         popup.action = action
-        popup.setAccessibilityLabel(label)
-        popup.toolTip = label
+        popup.setAccessibilityLabel(AppLanguage.text(label))
+        popup.toolTip = AppLanguage.text(label)
         popup.widthAnchor.constraint(equalToConstant: width).isActive = true
         row.addArrangedSubview(popup)
     }
@@ -1913,8 +1923,8 @@ private final class TextFormattingBar: NSStackView {
             let image = NSImage(systemSymbolName: icon, accessibilityDescription: label) ?? NSImage()
             button = NSButton(image: image, target: self, action: action)
             button.bezelStyle = .texturedRounded
-            button.setAccessibilityLabel(label)
-            button.toolTip = label
+            button.setAccessibilityLabel(AppLanguage.text(label))
+            button.toolTip = AppLanguage.text(label)
             button.widthAnchor.constraint(equalToConstant: 28).isActive = true
             button.setButtonType(.pushOnPushOff)
         }
@@ -1924,8 +1934,8 @@ private final class TextFormattingBar: NSStackView {
 
     func update(_ style: TextBoxStyle, enabled: Bool) {
         self.style = style
-        presets.selectItem(withTitle: style.preset.rawValue)
-        let family = style.family ?? "System"
+        presets.selectItem(withTitle: AppLanguage.text(style.preset.rawValue))
+        let family = style.family ?? AppLanguage.text("System")
         if families.indexOfItem(withTitle: family) < 0 { families.addItem(withTitle: family) }
         families.selectItem(withTitle: family)
         let size = String(format: "%g", style.size)
@@ -1945,8 +1955,9 @@ private final class TextFormattingBar: NSStackView {
     }
 
     @objc private func changePreset() {
-        guard let preset = TextBoxStyle.Preset(rawValue: presets.titleOfSelectedItem ?? "") else { return }
-        style.apply(preset)
+        let choices = TextBoxStyle.Preset.allCases
+        guard choices.indices.contains(presets.indexOfSelectedItem) else { return }
+        style.apply(choices[presets.indexOfSelectedItem])
         onChange?(style)
     }
 
@@ -1998,8 +2009,8 @@ private final class FloatingIconButton: NSButton {
         setButtonType(showsSelection ? .pushOnPushOff : .momentaryLight)
         self.target = target
         self.action = action
-        toolTip = label
-        setAccessibilityLabel(label)
+        toolTip = AppLanguage.text(label)
+        setAccessibilityLabel(AppLanguage.text(label))
         widthAnchor.constraint(equalToConstant: 28).isActive = true
         heightAnchor.constraint(equalToConstant: 24).isActive = true
     }

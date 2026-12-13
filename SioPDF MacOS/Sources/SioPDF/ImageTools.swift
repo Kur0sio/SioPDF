@@ -287,12 +287,12 @@ enum VideoTutorial {
         let alert = NSAlert()
         switch self {
         case .photoEditing:
-            alert.messageText = "Photo Editing Tutorial"
-            alert.informativeText = "See how to crop a photo, remove its background, and apply the changes."
+            alert.messageText = AppLanguage.text("Photo Editing Tutorial")
+            alert.informativeText = AppLanguage.text("See how to crop a photo, remove its background, and apply the changes.")
             alert.addButton(withTitle: "Edit Photo")
         case .printedAnswers:
-            alert.messageText = "Marking Boxes and Circles"
-            alert.informativeText = "In Select mode, click a printed box or circle to mark it. Click it again to remove the mark."
+            alert.messageText = AppLanguage.text("Marking Boxes and Circles")
+            alert.informativeText = AppLanguage.text("In Select mode, click a printed box or circle to mark it. Click it again to remove the mark.")
             alert.addButton(withTitle: "Continue to PDF")
         }
         let player = AVPlayer(url: videoURL)
@@ -321,10 +321,10 @@ final class PhotoEditor: NSViewController {
     private var original: CGImage
     private let preview: PhotoCropView
     private let status = NSTextField(wrappingLabelWithString: "")
-    private lazy var crop = NSButton(title: "Crop", target: self, action: #selector(cropPhoto))
-    private lazy var remove = NSButton(title: "Remove Background", target: self, action: #selector(removeBackground))
-    private lazy var reset = NSButton(title: "Reset", target: self, action: #selector(resetPhoto))
-    private lazy var confirm = NSButton(title: confirmTitle, target: self, action: #selector(apply))
+    private lazy var crop = NSButton(title: AppLanguage.text("Crop"), target: self, action: #selector(cropPhoto))
+    private lazy var remove = NSButton(title: AppLanguage.text("Remove Background"), target: self, action: #selector(removeBackground))
+    private lazy var reset = NSButton(title: AppLanguage.text("Reset"), target: self, action: #selector(resetPhoto))
+    private lazy var confirm = NSButton(title: AppLanguage.text(confirmTitle), target: self, action: #selector(apply))
     private let confirmTitle: String
     private let sheetTitle: String
     private let pdf: PDFDocument?
@@ -365,7 +365,7 @@ final class PhotoEditor: NSViewController {
         status.stringValue = Self.instruction
         status.maximumNumberOfLines = 2
         status.preferredMaxLayoutWidth = 480
-        let cancel = NSButton(title: "Cancel", target: self, action: #selector(dismissSheet))
+        let cancel = NSButton(title: AppLanguage.text("Cancel"), target: self, action: #selector(dismissSheet))
         cancel.keyEquivalent = "\u{1b}"
         confirm.keyEquivalent = "\r"
         let tools = NSStackView(views: [crop, remove, reset, NSView(), cancel, confirm])
@@ -377,8 +377,8 @@ final class PhotoEditor: NSViewController {
             pageNumber.alignment = .center
             pageNumber.widthAnchor.constraint(equalToConstant: 52).isActive = true
             pageNumber.setAccessibilityLabel("Source PDF page number")
-            let pages = NSStackView(views: [NSTextField(labelWithString: "PDF page"), pageNumber,
-                                            NSTextField(labelWithString: "of \(pdf.pageCount)")])
+            let pages = NSStackView(views: [NSTextField(labelWithString: AppLanguage.text("PDF page")), pageNumber,
+                                            NSTextField(labelWithString: String.localizedStringWithFormat(AppLanguage.text("of %ld"), pdf.pageCount))])
             content.insertArrangedSubview(pages, at: 0)
         }
         content.orientation = .vertical
@@ -386,6 +386,7 @@ final class PhotoEditor: NSViewController {
         content.spacing = 10
         content.edgeInsets = NSEdgeInsets(top: 16, left: 16, bottom: 16, right: 16)
         tools.widthAnchor.constraint(equalTo: preview.widthAnchor).isActive = true
+        AppLanguage.applyLayout(to: content, excluding: preview)
         view = content
     }
 

@@ -8,6 +8,10 @@
 		<data>
 		zYjMvB4CXAt54K2uHW94eSgRb/w=
 		</data>
+		<key>Resources/InterfaceTranslations.json</key>
+		<data>
+		2EDrTGSnHi7ThLkU2whMqHLvM9I=
+		</data>
 		<key>Resources/PhotoEditingTutorial.mp4</key>
 		<data>
 		PZLyE7bMeRkz0w+mdDySHTAAnXQ=
@@ -32,10 +36,6 @@
 		<data>
 		8rCH8AVfTBaOJsngX9K9e5g/RmI=
 		</data>
-		<key>Resources/SioPDF Source Code.zip</key>
-		<data>
-		5AkOHO81kQrJwlecOPnYXR/YsGw=
-		</data>
 	</dict>
 	<key>files2</key>
 	<dict>
@@ -53,6 +53,13 @@
 			<key>hash2</key>
 			<data>
 			FcyxMBB9g1kzZuw7HWryt8UEOYCJ7YvjbxEz6wnfSdw=
+			</data>
+		</dict>
+		<key>Resources/InterfaceTranslations.json</key>
+		<dict>
+			<key>hash2</key>
+			<data>
+			iTRjcxxTiMgQd93X7bhMndsWzzRMTVYJ4H0ln8YRHzc=
 			</data>
 		</dict>
 		<key>Resources/PhotoEditingTutorial.mp4</key>
@@ -95,13 +102,6 @@
 			<key>hash2</key>
 			<data>
 			dYFeO/ZIQgGjw9F6G78Q8ujjI3+E3xCiNX6oltsqgdY=
-			</data>
-		</dict>
-		<key>Resources/SioPDF Source Code.zip</key>
-		<dict>
-			<key>hash2</key>
-			<data>
-			OMWws/Z1DBiiESFY82PyWmaBKzBkBeaqDplRwiQt/A8=
 			</data>
 		</dict>
 	</dict>

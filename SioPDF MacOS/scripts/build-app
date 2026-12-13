@@ -37,6 +37,7 @@ install -m 644 "$project_dir/Info.plist" "$app/Contents/Info.plist"
 install -m 644 "$project_dir/Resources/PhotoEditingTutorial.mp4" "$app/Contents/Resources/PhotoEditingTutorial.mp4"
 install -m 644 "$project_dir/Resources/PrintedAnswersTutorial.mp4" "$app/Contents/Resources/PrintedAnswersTutorial.mp4"
 install -m 644 "$project_dir/Resources/Folio.icns" "$app/Contents/Resources/Folio.icns"
+install -m 644 "$project_dir/Resources/InterfaceTranslations.json" "$app/Contents/Resources/InterfaceTranslations.json"
 # Finder can attach metadata to an existing bundle, which codesign rejects.
 for attribute in com.apple.FinderInfo com.apple.ResourceFork; do
     if xattr -p "$attribute" "$app" >/dev/null 2>&1; then
@@ -47,5 +48,5 @@ codesign --force --sign - "$app"
 print -r -- "$app"
 
 if [[ "${1:-}" == "--open" ]]; then
-    open "$app"
+    /usr/bin/open -n -a "$app"
 fi

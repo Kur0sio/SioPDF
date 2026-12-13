@@ -2,7 +2,7 @@ import AppKit
 import CryptoKit
 import Foundation
 
-private let releaseBase = URL(string: "https://github.com/Kur0sio/FolioPDF/releases/")!
+private let releaseBase = URL(string: "https://github.com/Kur0sio/SioPDF/releases/")!
 private let publicUpdateKey = "hcHReVqheSMqFR78QGFF7KwRS2MpaI9ndvMwOvzPdqU"
 
 private struct UpdateEnvelope: Decodable {
@@ -96,7 +96,7 @@ final class AppUpdates {
     }
 
     private func latest() async throws -> (String, UpdateAsset)? {
-        let request = URLRequest(url: releaseBase.appendingPathComponent("latest/download/folio-updates.json"),
+        let request = URLRequest(url: releaseBase.appendingPathComponent("latest/download/siopdf-updates.json"),
                                  cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 20)
         let (data, response) = try await URLSession.shared.data(for: request)
         if (response as? HTTPURLResponse)?.statusCode == 404 {
@@ -114,7 +114,7 @@ final class AppUpdates {
         let release = try JSONDecoder().decode(UpdateRelease.self, from: envelope.payload)
         guard let asset = release.targets["macos"] else { return nil }
         guard release.tag == "v" + asset.version, releaseVersion(asset.version) != nil,
-              asset.file == "Folio-PDF-macOS.zip", (1...200_000_000).contains(asset.size),
+              asset.file == "SioPDF-macOS.zip", (1...200_000_000).contains(asset.size),
               asset.sha256.range(of: "^[0-9a-f]{64}$", options: .regularExpression) != nil else {
             throw UpdateError("The signed macOS update record is invalid.")
         }
@@ -129,9 +129,8 @@ final class AppUpdates {
               files.isWritableFile(atPath: parent.path) else {
             throw UpdateError("Move SioPDF to an Applications folder you can write to, then check again.")
         }
-        let folder = parent.appendingPathComponent(".Folio-update-" + UUID().uuidString, isDirectory: true)
-        // Keep the archive entry name compatible with existing Folio PDF installations.
-        let extracted = folder.appendingPathComponent("Folio PDF.app", isDirectory: true)
+        let folder = parent.appendingPathComponent(".SioPDF-update-" + UUID().uuidString, isDirectory: true)
+        let extracted = folder.appendingPathComponent("SioPDF.app", isDirectory: true)
         try files.createDirectory(at: folder, withIntermediateDirectories: false,
                                   attributes: [.posixPermissions: 0o700])
         staged = (folder, extracted)
@@ -196,10 +195,12 @@ final class AppUpdates {
                 sleep 1
                 count=$((count+1))
             done
+            # Specify the application bundle so Launch Services does not choose another copy.
+            reopen() { /usr/bin/open -n -a "$current"; }
             backup="$stage/Previous.app"
             if /bin/mv "$current" "$backup"; then
                 if /bin/mv "$incoming" "$current"; then
-                    if /usr/bin/open -n "$current"; then
+                    if reopen; then
                         /bin/rm -rf "$stage"
                         exit 0
                     fi
@@ -207,9 +208,9 @@ final class AppUpdates {
                 fi
                 /bin/mv "$backup" "$current" || exit 1
             fi
-            /usr/bin/open -n "$current"
+            reopen
             /usr/bin/osascript -e 'display alert "SioPDF could not install the update."'
-            """, "folio-updater", String(ProcessInfo.processInfo.processIdentifier),
+            """, "siopdf-updater", String(ProcessInfo.processInfo.processIdentifier),
             Bundle.main.bundlePath, staged.bundle.path, staged.folder.path]
         do { try process.run() }
         catch { show("Couldn’t start the SioPDF installer.", detail: error.localizedDescription); removeStaged() }

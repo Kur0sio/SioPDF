@@ -202,7 +202,7 @@ struct PageTextRecord: Codable {
 enum PDFTextDirection {
     private static let firstStrong = try! NSRegularExpression(pattern: #"[\p{Bidi_Class=L}\p{Bidi_Class=R}\p{Bidi_Class=AL}]"#)
     private static let rightToLeft = try! NSRegularExpression(pattern: #"[\p{Bidi_Class=R}\p{Bidi_Class=AL}]"#)
-    private static let arabicLetter = try! NSRegularExpression(pattern: #"\p{Script=Arabic}"#)
+    private static let fallbackScript = try! NSRegularExpression(pattern: #"(?:\p{Script=Arabic}|\p{Script=Hebrew}|\p{Script=Han}|\p{Script=Hiragana}|\p{Script=Katakana}|\p{Script=Hangul}|\p{Script=Georgian}|\p{Script=Cyrillic})"#)
 
     static func isRightToLeft(_ text: String) -> Bool {
         let range = NSRange(text.startIndex..., in: text)
@@ -212,7 +212,7 @@ enum PDFTextDirection {
 
     static func font(for text: String, preferred: NSFont) -> NSFont {
         let range = NSRange(text.startIndex..., in: text)
-        guard let match = arabicLetter.firstMatch(in: text, range: range) else { return preferred }
+        guard let match = fallbackScript.firstMatch(in: text, range: range) else { return preferred }
         let font = CTFontCreateForString(preferred, text as CFString, CFRange(location: match.range.location, length: match.range.length))
         return font as NSFont
     }
@@ -344,26 +344,47 @@ enum PageText {
     private static func recognizedLines(on page: PDFPage, in rect: CGRect) -> [PDFTextLine] {
         guard let ref = page.pageRef, rect.width > 0, rect.height > 0 else { return [] }
         let scale = min(3, 2400 / max(rect.width, rect.height))
-        guard let bitmap = CGContext(data: nil, width: max(1, Int(ceil(rect.width * scale))),
-              height: max(1, Int(ceil(rect.height * scale))), bitsPerComponent: 8, bytesPerRow: 0,
-              space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { return [] }
+        // Give tightly cropped glyphs a white border without recognizing anything outside the selection.
+        let padding = 24
+        let width = Int(ceil(rect.width * scale)) + 2 * padding
+        let height = Int(ceil(rect.height * scale)) + 2 * padding
+        guard let bitmap = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8,
+              bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
+              bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { return [] }
+        bitmap.setFillColor(NSColor.white.cgColor)
+        bitmap.fill(CGRect(x: 0, y: 0, width: width, height: height))
+        bitmap.translateBy(x: CGFloat(padding), y: CGFloat(padding))
         bitmap.scaleBy(x: scale, y: scale)
         bitmap.translateBy(x: -rect.minX, y: -rect.minY)
-        bitmap.setFillColor(NSColor.white.cgColor)
-        bitmap.fill(rect)
+        bitmap.clip(to: rect)
         bitmap.drawPDFPage(ref)
         guard let image = bitmap.makeImage() else { return [] }
         let request = VNRecognizeTextRequest()
         request.recognitionLevel = .accurate
-        if let supported = try? request.supportedRecognitionLanguages(),
-           let arabic = supported.first(where: { $0 == "ar" || $0.hasPrefix("ar-") }) {
-            request.recognitionLanguages = ["en-US", arabic].filter { supported.contains($0) }
-            request.automaticallyDetectsLanguage = true
+        request.automaticallyDetectsLanguage = true
+        if let supported = try? request.supportedRecognitionLanguages() {
+            let preferences = [AppLanguage.active] + Locale.preferredLanguages + ["en", "ar"]
+            var preferred: [String] = []
+            for language in preferences {
+                let base = language.split(separator: "-").first
+                let match = supported.first { $0 == language }
+                    ?? supported.first { $0.split(separator: "-").first == base }
+                if let match, !preferred.contains(match) { preferred.append(match) }
+            }
+            if !preferred.isEmpty { request.recognitionLanguages = preferred }
         }
-        try? VNImageRequestHandler(cgImage: image).perform([request])
+        do {
+            try VNImageRequestHandler(cgImage: image).perform([request])
+        } catch {
+            // Some Vision revisions reject particular combinations of explicit languages.
+            request.recognitionLanguages = []
+            try? VNImageRequestHandler(cgImage: image).perform([request])
+        }
         func pageBounds(for box: CGRect) -> CGRect {
-            CGRect(x: rect.minX + box.minX * rect.width, y: rect.minY + box.minY * rect.height,
-                   width: box.width * rect.width, height: box.height * rect.height)
+            CGRect(x: rect.minX + (box.minX * CGFloat(width) - CGFloat(padding)) / scale,
+                   y: rect.minY + (box.minY * CGFloat(height) - CGFloat(padding)) / scale,
+                   width: box.width * CGFloat(width) / scale,
+                   height: box.height * CGFloat(height) / scale).intersection(rect)
         }
 
         var fragments: [Fragment] = []

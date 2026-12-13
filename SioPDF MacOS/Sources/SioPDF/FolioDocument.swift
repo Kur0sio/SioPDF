@@ -3,13 +3,15 @@ import CoreText
 import PDFKit
 
 enum FolioError: LocalizedError {
-    case invalidPDF, failedToSave, cannotAssemble
+    case invalidPDF, failedToSave, cannotAssemble, cannotExportText, noExportableText
 
     var errorDescription: String? {
         switch self {
         case .invalidPDF: return "This file could not be opened as a PDF."
         case .failedToSave: return "SioPDF could not write this PDF."
         case .cannotAssemble: return "This PDF does not allow changes to its pages."
+        case .cannotExportText: return "This PDF does not allow text extraction."
+        case .noExportableText: return "There is no selectable text or added text to export."
         }
     }
 }
@@ -110,6 +112,49 @@ final class FolioDocument: NSDocument {
         super.saveAs(sender)
     }
 
+    func officeExportData(as format: OfficeDocumentConversion.Format) throws -> Data {
+        reader?.finishTextEdit()
+        guard !pdf.isLocked, !pdf.isEncrypted || pdf.allowsCopying else { throw FolioError.cannotExportText }
+
+        let text = NSMutableAttributedString(string: "")
+        for index in 0..<pdf.pageCount {
+            guard let page = pdf.page(at: index) else { continue }
+            if index > 0 { text.append(NSAttributedString(string: "\n\n")) }
+            if let pageText = page.attributedString {
+                text.append(pageText)
+            } else if let pageText = page.string {
+                text.append(NSAttributedString(string: pageText))
+            }
+
+            let annotations = page.annotations.filter {
+                $0.shouldDisplay && ($0.isWritingBody || $0.isFreeTextBox || ($0.isTextBoxWidget && !$0.isPasswordField))
+            }.sorted {
+                if $0.bounds.maxY != $1.bounds.maxY { return $0.bounds.maxY > $1.bounds.maxY }
+                return $0.bounds.minX < $1.bounds.minX
+            }
+            for annotation in annotations {
+                let content: NSAttributedString
+                if annotation.isWritingBody {
+                    content = PageWritingBody.richText(on: annotation)
+                } else {
+                    content = NSAttributedString(string: annotation.boxText ?? "")
+                }
+                guard !content.string.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { continue }
+                if text.length > 0 { text.append(NSAttributedString(string: "\n")) }
+                text.append(content)
+            }
+        }
+
+        guard !text.string.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            throw FolioError.noExportableText
+        }
+        if format == .txt { return Data(text.string.utf8) }
+        guard let rtf = text.rtf(from: NSRange(location: 0, length: text.length), documentAttributes: [:]) else {
+            throw FolioError.failedToSave
+        }
+        return rtf
+    }
+
     private func representation(of page: PDFPage? = nil) -> Data? {
         let encode = { [self] in
             if let page { return page.dataRepresentation }
@@ -204,7 +249,9 @@ final class FolioDocument: NSDocument {
             return
         }
         let rtl = annotation.savedTextStyle == nil && PDFTextDirection.isRightToLeft(text)
-        let font = rtl ? PDFTextDirection.font(for: text, preferred: annotation.font ?? .systemFont(ofSize: 12)) : annotation.font
+        let font = annotation.savedTextStyle == nil
+            ? PDFTextDirection.font(for: text, preferred: annotation.font ?? .systemFont(ofSize: 12))
+            : annotation.font
         applyTextBoxEdit(annotation, on: page, text: text, font: font, alignment: rtl ? .right : annotation.alignment)
     }
 
