@@ -54,7 +54,7 @@ Open PowerShell and run the commands below. They download the public 1.3.2 insta
 ```powershell
 $setup = Join-Path $env:TEMP ("SioPDF-1.3.2-" + [guid]::NewGuid().ToString("N") + ".exe")
 Invoke-WebRequest -UseBasicParsing -Uri "https://github.com/Kur0sio/SioPDF/releases/download/v1.3.2/SioPDF-Windows-x64-Setup.exe" -OutFile $setup -ErrorAction Stop
-if ((Get-FileHash -LiteralPath $setup -Algorithm SHA256).Hash -ne "F56049B9AD432F63D4C245AF7AD5980177145BEECA128A0A4CE150DFD6D824E6") { throw "SioPDF installer checksum mismatch." }
+if ((Get-FileHash -LiteralPath $setup -Algorithm SHA256).Hash -ne "978CB0DAFB3CC68538DE56DDC33CD098BCF79A1038AEFB29CA24D4590F86A822") { throw "SioPDF installer checksum mismatch." }
 Start-Process -FilePath $setup
 ```
 

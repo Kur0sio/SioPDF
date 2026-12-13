@@ -1,7 +1,7 @@
 const fs = require('node:fs/promises')
 const { tmpdir } = require('node:os')
 const path = require('node:path')
-const { feeds, dmgName, setup, webSetup, verifyFeeds } = require('./release-assets.cjs')
+const { feeds, dmgName, setup, webSetup, repairSetup, verifyFeeds } = require('./release-assets.cjs')
 
 async function stage(version) {
   if (!/^\d{1,7}\.\d{1,7}\.\d{1,7}$/.test(version || '')) {
@@ -18,7 +18,7 @@ async function stage(version) {
     [dmgName(version)]: `SioPDF ${version} Installer.dmg`
   } : {}
   await verifyFeeds(release, version, layouts, localNames)
-  const names = [setup, ...[dmgName(version), webSetup].filter(name => present.includes(localNames[name] ?? name)),
+  const names = [setup, ...[dmgName(version), webSetup, repairSetup].filter(name => present.includes(localNames[name] ?? name)),
     ...layouts.flatMap(feed => [feed.manifest, feed.macArchive, feed.winArchive])]
   const upload = await fs.mkdtemp(path.join(tmpdir(), 'SioPDF-GitHub-'))
   try {

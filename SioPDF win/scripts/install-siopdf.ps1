@@ -1,6 +1,6 @@
 $ErrorActionPreference = 'Stop'
 $installerUrl = 'https://github.com/Kur0sio/SioPDF/releases/download/v1.3.2/SioPDF-Windows-x64-Setup.exe'
-$expectedHash = 'F56049B9AD432F63D4C245AF7AD5980177145BEECA128A0A4CE150DFD6D824E6'
+$expectedHash = '978CB0DAFB3CC68538DE56DDC33CD098BCF79A1038AEFB29CA24D4590F86A822'
 $directory = Join-Path ([IO.Path]::GetTempPath()) ('SioPDF-' + [guid]::NewGuid().ToString('N'))
 $installer = Join-Path $directory 'SioPDF-Windows-x64-Setup.exe'
 

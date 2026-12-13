@@ -26,6 +26,7 @@ const digest = bytes => createHash('sha256').update(bytes).digest('hex')
 const dmgName = version => `SioPDF.${version}.Installer.dmg`
 const setup = 'SioPDF-Windows-x64-Setup.exe'
 const webSetup = 'SioPDF-Windows-x64-Web-Setup.exe'
+const repairSetup = 'SioPDF-Windows-x64-Updater-Repair.exe'
 
 async function verifyFeeds(folder, version, layouts = feeds, localNames = {}) {
   for (const feed of layouts) {
@@ -48,8 +49,28 @@ async function verifyFeeds(folder, version, layouts = feeds, localNames = {}) {
       if (platform === 'windows-x64' && !/^\d{1,7}\.\d{1,7}\.\d{1,7}$/.test(asset.electron || '')) {
         throw new Error('Invalid Electron version in ' + feed.manifest)
       }
+      if (platform === 'windows-x64' && asset.repair !== undefined) {
+        const repair = asset.repair
+        const versions = /^\d{1,7}\.\d{1,7}\.\d{1,7}$/
+        const isOlder = candidate => {
+          if (typeof candidate !== 'string' || !versions.test(candidate)) return false
+          const source = candidate.split('.').map(Number)
+          const target = version.split('.').map(Number)
+          const difference = source.findIndex((part, index) => part !== target[index])
+          return difference >= 0 && source[difference] < target[difference]
+        }
+        if (!repair || repair.file !== repairSetup || !Array.isArray(repair.from)
+          || repair.from.length === 0 || !repair.from.every(isOlder)
+          || !Number.isSafeInteger(repair.size) || repair.size < 1 || repair.size > 20_000_000) {
+          throw new Error('Invalid repair metadata in ' + feed.manifest)
+        }
+        const contents = await fs.readFile(path.join(folder, repairSetup))
+        if (repair.size !== contents.length || repair.sha256 !== digest(contents)) {
+          throw new Error(feed.manifest + ' does not match ' + repairSetup)
+        }
+      }
     }
   }
 }
 
-module.exports = { feeds, publicKeyValue, digest, dmgName, setup, webSetup, verifyFeeds }
+module.exports = { feeds, publicKeyValue, digest, dmgName, setup, webSetup, repairSetup, verifyFeeds }

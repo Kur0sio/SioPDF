@@ -1,0 +1,24 @@
+{
+    "configurations": [
+        {
+            "type": "swift",
+            "request": "launch",
+            "args": [],
+            "cwd": "${workspaceFolder}",
+            "name": "Debug SioPDF",
+            "target": "SioPDF",
+            "configuration": "debug",
+            "preLaunchTask": "swift: Build Debug SioPDF"
+        },
+        {
+            "type": "swift",
+            "request": "launch",
+            "args": [],
+            "cwd": "${workspaceFolder}",
+            "name": "Release SioPDF",
+            "target": "SioPDF",
+            "configuration": "release",
+            "preLaunchTask": "swift: Build Release SioPDF"
+        }
+    ]
+}

@@ -2,6 +2,7 @@ const { app, dialog, shell } = require('electron')
 const { spawn } = require('node:child_process')
 const { createHash, createPublicKey, randomUUID, verify } = require('node:crypto')
 const fs = require('node:fs/promises')
+const os = require('node:os')
 const path = require('node:path')
 
 const releases = 'https://github.com/Kur0sio/SioPDF/releases'
@@ -49,11 +50,19 @@ function decodeManifest(bytes) {
     || !/^[0-9a-f]{64}$/.test(asset.sha256) || !versionParts(asset.electron)) {
     throw new Error('The signed Windows update record is invalid.')
   }
+  const repair = asset.repair
+  if (repair !== undefined && (!repair || repair.file !== 'SioPDF-Windows-x64-Updater-Repair.exe'
+    || !Number.isSafeInteger(repair.size) || repair.size < 1 || repair.size > 20_000_000
+    || !/^[0-9a-f]{64}$/.test(repair.sha256)
+    || !Array.isArray(repair.from) || repair.from.length === 0
+    || repair.from.some(version => !versionParts(version) || !newer(asset.version, version)))) {
+    throw new Error('The signed Windows repair record is invalid.')
+  }
   return { tag: release.tag, asset }
 }
 
 // This function runs in the existing Electron executable in Node mode, outside the ASAR.
-async function replaceAfterExit(pid, executable, target, incoming, backup, result) {
+async function replaceAfterExit(pid, executable, target, incoming, backup, result, repairDirectory) {
   // Electron's Node mode still treats ASARs as directories through the patched fs API.
   const fs = require('original-fs').promises
   const { spawn } = require('node:child_process')
@@ -74,6 +83,24 @@ async function replaceAfterExit(pid, executable, target, incoming, backup, resul
       if (attempts === 120) throw new Error('SioPDF did not exit in time.')
       await wait(500)
     }
+    if (repairDirectory) {
+      const env = { ...process.env, SIOPDF_REPAIR_INSTALL_DIR: path.dirname(executable) }
+      delete env.ELECTRON_RUN_AS_NODE
+      try {
+        await new Promise((resolve, reject) => {
+          const child = spawn(incoming, ['/S'], { stdio: 'ignore', windowsHide: true, env })
+          child.once('error', reject)
+          child.once('exit', code => {
+            if (code === 0) resolve()
+            else reject(new Error('The Windows updater repair could not apply the update (code ' + code + ').'))
+          })
+        })
+      } finally {
+        await fs.rm(repairDirectory, { recursive: true, force: true }).catch(() => {})
+      }
+      await relaunch()
+      return
+    }
     await fs.copyFile(target, backup, fs.constants.COPYFILE_EXCL)
     let replaced = false
     try {
@@ -88,7 +115,8 @@ async function replaceAfterExit(pid, executable, target, incoming, backup, resul
     await fs.rm(backup, { force: true }).catch(() => {})
   } catch (error) {
     await fs.writeFile(result, error.message).catch(() => {})
-    await fs.rm(incoming, { force: true }).catch(() => {})
+    if (repairDirectory) await fs.rm(repairDirectory, { recursive: true, force: true }).catch(() => {})
+    else await fs.rm(incoming, { force: true }).catch(() => {})
     await relaunch().catch(() => {})
   }
 }
@@ -101,6 +129,9 @@ function setupUpdates(window, ipcMain) {
   let staged
   let installing = false
   const show = (message, detail) => dialog.showMessageBox(window, { message, detail, type: 'info' })
+  const discardStage = stage => stage.repairDirectory
+    ? fs.rm(stage.repairDirectory, { recursive: true, force: true })
+    : fs.rm(stage.incoming, { force: true })
 
   if (supported) {
     setTimeout(async () => {
@@ -138,9 +169,10 @@ function setupUpdates(window, ipcMain) {
       }
       const { tag, asset } = release
       const compatible = asset.electron === process.versions.electron
+      const repair = compatible && asset.repair?.from.includes(app.getVersion()) ? asset.repair : undefined
       const { response } = await dialog.showMessageBox(window, {
         type: 'info', message: 'SioPDF ' + asset.version + ' is available',
-        detail: compatible ? 'Install the update and reopen SioPDF.' : 'This version includes a new Windows runtime. Download and run Windows Setup to upgrade.',
+        detail: compatible ? (repair ? 'Repair the updater, apply the update, and reopen SioPDF.' : 'Install the update and reopen SioPDF.') : 'This version includes a new Windows runtime. Download and run Windows Setup to upgrade.',
         buttons: [compatible ? 'Install Update' : 'Open Release', 'Later'], defaultId: 0, cancelId: 1
       })
       if (response !== 0) return
@@ -149,14 +181,23 @@ function setupUpdates(window, ipcMain) {
         await shell.openExternal(releases + '/tag/' + tag)
         return
       }
-      const file = await readReleaseFile(releases + '/download/' + tag + '/' + asset.file, asset.size, 180000)
-      if (file.length !== asset.size || createHash('sha256').update(file).digest('hex') !== asset.sha256) {
-        throw new Error('The downloaded archive did not match the signed update.')
+      const download = repair ?? asset
+      const file = await readReleaseFile(releases + '/download/' + tag + '/' + download.file, download.size, 180000)
+      if (file.length !== download.size || createHash('sha256').update(file).digest('hex') !== download.sha256) {
+        throw new Error('The download did not match the signed update.')
       }
       const target = path.join(process.resourcesPath, 'app.asar')
-      const incoming = path.join(process.resourcesPath, '.siopdf-next-' + randomUUID())
-      await fs.writeFile(incoming, file, { flag: 'wx' })
-      staged = { target, incoming, backup: incoming + '.previous' }
+      const repairDirectory = repair ? await fs.mkdtemp(path.join(os.tmpdir(), 'siopdf-repair-')) : undefined
+      const incoming = repairDirectory ? path.join(repairDirectory, repair.file)
+        : path.join(process.resourcesPath, '.siopdf-next-' + randomUUID())
+      const stage = { target, incoming, backup: incoming + '.previous', repairDirectory }
+      try {
+        await fs.writeFile(incoming, file, { flag: 'wx' })
+      } catch (error) {
+        await discardStage(stage).catch(() => {})
+        throw error
+      }
+      staged = stage
       window.webContents.send('command', 'prepare-update')
     } catch (error) {
       if (chosen || manual) await show('SioPDF couldn’t check or install the update.', error.message)
@@ -168,7 +209,7 @@ function setupUpdates(window, ipcMain) {
   ipcMain.on('update-prepared', async (event, clean) => {
     if (event.sender !== window.webContents || !staged || installing) return
     if (clean !== true) {
-      await fs.rm(staged.incoming, { force: true }).catch(() => {})
+      await discardStage(staged).catch(() => {})
       staged = undefined
       await show('Save your open PDF first.', 'Then check for updates again to install the new version.')
       return
@@ -180,20 +221,24 @@ function setupUpdates(window, ipcMain) {
 
   app.on('will-quit', () => {
     if (!staged) return
+    const { target, incoming, backup, repairDirectory } = staged
+    const cleanup = () => {
+      try { require('node:fs').rmSync(repairDirectory ?? incoming, { recursive: Boolean(repairDirectory), force: true }) }
+      catch (error) { console.warn('SioPDF update cleanup:', error.message) }
+    }
     if (!installing) {
-      require('node:fs').rmSync(staged.incoming, { force: true })
+      cleanup()
       return
     }
-    const { target, incoming, backup } = staged
     const args = ['-e', '(' + replaceAfterExit.toString() + ')(...process.argv.slice(1))',
-      String(process.pid), process.execPath, target, incoming, backup, result]
+      String(process.pid), process.execPath, target, incoming, backup, result, repairDirectory ?? '']
     const child = spawn(process.execPath, args, {
       env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' },
       cwd: path.dirname(process.execPath), detached: true, stdio: 'ignore', windowsHide: true
     })
     child.on('error', error => {
       require('node:fs').writeFileSync(result, error.message)
-      require('node:fs').rmSync(incoming, { force: true })
+      cleanup()
     })
     child.unref()
   })
