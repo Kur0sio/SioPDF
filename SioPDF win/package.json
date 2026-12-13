@@ -1,6 +1,6 @@
 {
   "name": "folio-pdf-windows",
-  "version": "1.2.0",
+  "version": "1.3.2",
   "description": "Read, mark up, and organize PDFs on Windows",
   "main": "main.cjs",
   "scripts": {

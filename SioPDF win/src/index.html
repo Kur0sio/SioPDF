@@ -18,7 +18,7 @@
       <h1>SioPDF</h1>
       <p>Read, mark up, and organize your PDFs.</p>
       <div class="welcome-actions">
-        <button class="primary" data-action="open">Open PDF…</button>
+        <button class="primary" data-action="open">Open File…</button>
         <button data-action="new">Create New PDF</button>
       </div>
       <section id="recent-wrap" hidden aria-label="Recent PDFs"><h2>Recent PDFs</h2><div id="recent"></div></section>
@@ -38,7 +38,7 @@
         <div id="page-tools"><strong>Pages</strong><button data-action="add-page" title="Add page" aria-label="Add page">＋</button><button data-action="delete-page" title="Delete page" aria-label="Delete page">−</button></div>
         <div id="thumbs"></div>
       </aside>
-      <div id="viewport" tabindex="0" aria-label="PDF pages"><div id="pages"></div></div>
+      <div id="viewport" tabindex="0" aria-label="PDF pages" dir="ltr"><div id="pages"></div></div>
     </div>
     <footer class="toolbar">
       <div class="tool-group"><button data-action="previous" aria-label="Previous page">‹</button><input id="page-number" aria-label="Page number" inputmode="numeric"><span id="page-count"></span><button data-action="next" aria-label="Next page">›</button></div>

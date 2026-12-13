@@ -1,6 +1,9 @@
 const { contextBridge, ipcRenderer } = require('electron')
 
 contextBridge.exposeInMainWorld('folio', {
+  language: () => ipcRenderer.invoke('language'),
+  setLanguage: choice => ipcRenderer.invoke('set-language', choice),
+  export: request => ipcRenderer.invoke('export-document', request),
   open: () => ipcRenderer.invoke('open-pdf'),
   recent: () => ipcRenderer.invoke('recent'),
   openRecent: index => ipcRenderer.invoke('open-recent', index),

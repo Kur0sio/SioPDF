@@ -43,7 +43,7 @@ Section "Download and run SioPDF Setup"
         Abort
     ${EndIf}
     DetailPrint "Downloading SioPDF ${VERSION} from GitHub (${DOWNLOAD_MB} MB)..."
-    nsExec::ExecToLog `"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoLogo -NoProfile -NonInteractive -Command "$$ErrorActionPreference = 'Stop'; [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12; $$file = Join-Path $$env:SIOPDF_WEB_SETUP_DIRECTORY 'SioPDF-Windows-x64-Setup.exe'; try { Invoke-WebRequest -UseBasicParsing -TimeoutSec 600 -Uri 'https://github.com/Kur0sio/FolioPDF/releases/download/v${VERSION}/SioPDF-Windows-x64-Setup.exe' -OutFile $$file; if ((Get-FileHash -LiteralPath $$file -Algorithm SHA256).Hash -ne '${SHA256}') { exit 2 }; exit 0 } catch { exit 1 }"`
+    nsExec::ExecToLog `"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoLogo -NoProfile -NonInteractive -Command "$$ErrorActionPreference = 'Stop'; [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12; $$file = Join-Path $$env:SIOPDF_WEB_SETUP_DIRECTORY 'SioPDF-Windows-x64-Setup.exe'; try { Invoke-WebRequest -UseBasicParsing -TimeoutSec 600 -Uri 'https://github.com/Kur0sio/SioPDF/releases/download/v${VERSION}/SioPDF-Windows-x64-Setup.exe' -OutFile $$file; if ((Get-FileHash -LiteralPath $$file -Algorithm SHA256).Hash -ne '${SHA256}') { exit 2 }; exit 0 } catch { exit 1 }"`
     Pop $0
     ${If} $0 == 2
         MessageBox MB_OK|MB_ICONSTOP "The downloaded setup did not match this release. Download a fresh copy of the web installer from the SioPDF release page."

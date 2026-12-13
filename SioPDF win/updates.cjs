@@ -4,7 +4,7 @@ const { createHash, createPublicKey, randomUUID, verify } = require('node:crypto
 const fs = require('node:fs/promises')
 const path = require('node:path')
 
-const releases = 'https://github.com/Kur0sio/FolioPDF/releases'
+const releases = 'https://github.com/Kur0sio/SioPDF/releases'
 const updateKey = createPublicKey({
   format: 'jwk', key: { kty: 'OKP', crv: 'Ed25519', x: 'hcHReVqheSMqFR78QGFF7KwRS2MpaI9ndvMwOvzPdqU' }
 })
@@ -23,7 +23,7 @@ function newer(a, b) {
 
 async function readReleaseFile(url, maximum, deadline) {
   const response = await fetch(url, { signal: AbortSignal.timeout(deadline), cache: 'no-store' })
-  if (response.status === 404 && url.endsWith('/folio-updates.json')) throw new Error('The update feed is not published yet.')
+  if (response.status === 404 && url.endsWith('/siopdf-updates.json')) throw new Error('The update feed is not published yet.')
   if (!response.ok || !response.body) throw new Error('The release file could not be downloaded.')
   const chunks = []
   let size = 0
@@ -44,7 +44,7 @@ function decodeManifest(bytes) {
   const asset = release.targets?.['windows-x64']
   if (!asset) return
   if (!versionParts(asset.version) || release.tag !== 'v' + asset.version
-    || asset.file !== 'Folio-PDF-Windows-x64.asar'
+    || asset.file !== 'SioPDF-Windows-x64.asar'
     || !Number.isSafeInteger(asset.size) || asset.size < 1 || asset.size > 64_000_000
     || !/^[0-9a-f]{64}$/.test(asset.sha256) || !versionParts(asset.electron)) {
     throw new Error('The signed Windows update record is invalid.')
@@ -54,7 +54,8 @@ function decodeManifest(bytes) {
 
 // This function runs in the existing Electron executable in Node mode, outside the ASAR.
 async function replaceAfterExit(pid, executable, target, incoming, backup, result) {
-  const fs = require('node:fs/promises')
+  // Electron's Node mode still treats ASARs as directories through the patched fs API.
+  const fs = require('original-fs').promises
   const { spawn } = require('node:child_process')
   const path = require('node:path')
   const wait = require('node:timers/promises').setTimeout
@@ -116,7 +117,7 @@ function setupUpdates(window, ipcMain) {
         await fs.writeFile(lastCheck, '')
         await check(false)
       } catch (error) {
-        console.warn('Folio update check:', error.message)
+        console.warn('SioPDF update check:', error.message)
       }
     }, 4000).unref()
   }
@@ -130,7 +131,7 @@ function setupUpdates(window, ipcMain) {
     busy = true
     let chosen = false
     try {
-      const release = decodeManifest(await readReleaseFile(releases + '/latest/download/folio-updates.json', 32768, 20000))
+      const release = decodeManifest(await readReleaseFile(releases + '/latest/download/siopdf-updates.json', 32768, 20000))
       if (!release || !newer(release.asset.version, app.getVersion())) {
         if (manual) await show('SioPDF is up to date.', 'Installed version ' + app.getVersion() + '.')
         return
@@ -153,7 +154,7 @@ function setupUpdates(window, ipcMain) {
         throw new Error('The downloaded archive did not match the signed update.')
       }
       const target = path.join(process.resourcesPath, 'app.asar')
-      const incoming = path.join(process.resourcesPath, '.folio-next-' + randomUUID())
+      const incoming = path.join(process.resourcesPath, '.siopdf-next-' + randomUUID())
       await fs.writeFile(incoming, file, { flag: 'wx' })
       staged = { target, incoming, backup: incoming + '.previous' }
       window.webContents.send('command', 'prepare-update')

@@ -4,6 +4,8 @@ const { mkdirSync } = require('node:fs')
 const path = require('node:path')
 const { randomUUID } = require('node:crypto')
 const { setupUpdates } = require('./updates.cjs')
+const { extensions: officeExtensions, formats, importOffice, exportOffice } = require('./office.cjs')
+const translations = require('./src/assets/interface-translations.json')
 
 // Keep the existing profile for signatures, recent files, and PDF editor settings.
 if (process.platform === 'win32') {
@@ -20,15 +22,48 @@ const files = new Map()
 const imageExtensions = ['png', 'jpg', 'jpeg', 'webp', 'gif', 'bmp', 'avif']
 let window
 let dirty = false
+let languageChoice
+let locale
+let systemLocale
+let rebuildMenu
+let languageAPI
+let t = key => key
+const languagePath = () => path.join(app.getPath('userData'), 'language.json')
+const fileExtension = file => path.extname(file).slice(1).toLowerCase()
+
+ipcMain.handle('language', () => ({ choice: languageChoice, locale, systemLocale }))
+ipcMain.handle('set-language', async (_, choice) => {
+  if (choice !== languageAPI.systemChoice && !languageAPI.languages.some(([code]) => code === choice)) {
+    throw new Error('Invalid language.')
+  }
+  await fs.mkdir(app.getPath('userData'), { recursive: true })
+  await writeAtomically(languagePath(), JSON.stringify(choice))
+  const firstSelection = !languageChoice
+  languageChoice = choice
+  if (firstSelection) {
+    locale = languageAPI.resolveLanguage(choice, systemLocale)
+    rebuildMenu()
+  }
+  return locale
+})
 
 ipcMain.handle('open-pdf', async () => {
   const result = await dialog.showOpenDialog(window, {
-    properties: ['openFile'], filters: [{ name: 'PDF', extensions: ['pdf'] }]
+    properties: ['openFile'],
+    filters: [
+      { name: t('Documents'), extensions: ['pdf', ...officeExtensions] },
+      { name: 'PDF', extensions: ['pdf'] }
+    ]
   })
-  if (!result.canceled) return readPDF(result.filePaths[0])
+  if (!result.canceled) return readDocument(result.filePaths[0])
 })
 
-async function readPDF(file) {
+async function readDocument(file) {
+  const extension = fileExtension(file)
+  if (officeExtensions.includes(extension)) {
+    return { bytes: await importOffice(file), token: null, name: path.parse(file).name + '.pdf' }
+  }
+  if (extension !== 'pdf') throw new Error(t('This document format is not supported.'))
   const bytes = await fs.readFile(file)
   const token = randomUUID()
   files.set(token, file)
@@ -37,7 +72,7 @@ async function readPDF(file) {
 
 ipcMain.handle('open-recent', async (_, fileToken) => {
   const recentPath = (await recentFiles())[fileToken]
-  if (recentPath) return readPDF(recentPath)
+  if (recentPath) return readDocument(recentPath)
 })
 
 async function recentFiles() {
@@ -75,17 +110,35 @@ ipcMain.handle('save-pdf', async (_, { token, name, bytes }) => {
     if (result.canceled) return
     file = path.extname(result.filePath).toLowerCase() === '.pdf' ? result.filePath : result.filePath + '.pdf'
   }
-  const temporary = path.join(path.dirname(file), '.' + randomUUID() + '.tmp')
-  try {
-    await fs.writeFile(temporary, bytes, { flag: 'wx' })
-    await fs.rename(temporary, file)
-  } finally {
-    await fs.rm(temporary, { force: true })
-  }
+  await writeAtomically(file, bytes)
   const fileToken = token || randomUUID()
   files.set(fileToken, file)
   return { token: fileToken, name: path.basename(file) }
 })
+async function writeAtomically(file, data) {
+  const temporary = path.join(path.dirname(file), '.' + randomUUID() + '.tmp')
+  try {
+    await fs.writeFile(temporary, data, { flag: 'wx' })
+    await fs.rename(temporary, file)
+  } finally {
+    await fs.rm(temporary, { force: true })
+  }
+}
+
+ipcMain.handle('export-document', async (_, { extension, name, pages }) => {
+  if (!officeExtensions.includes(extension) || typeof name !== 'string') throw new Error('Invalid export request.')
+  const format = formats[extension]
+  const result = await dialog.showSaveDialog(window, {
+    title: t('Export As'),
+    defaultPath: path.join(app.getPath('documents'), path.parse(path.basename(name)).name + '.' + extension),
+    filters: [{ name: t(format.label).replace(/…$/u, ''), extensions: [extension] }]
+  })
+  if (result.canceled || !result.filePath) return
+  const file = fileExtension(result.filePath) === extension ? result.filePath : result.filePath + '.' + extension
+  await writeAtomically(file, await exportOffice(extension, pages))
+  return path.basename(file)
+})
+
 async function signatures() {
   try {
     return JSON.parse(await fs.readFile(path.join(app.getPath('userData'), 'signatures.json'), 'utf8'))
@@ -116,7 +169,15 @@ ipcMain.on('document-state', (_, name, changed) => {
   window.setTitle(name ? `${name}${dirty ? ' •' : ''} — SioPDF` : 'SioPDF')
 })
 
-app.whenReady().then(() => {
+app.whenReady().then(async () => {
+  languageAPI = await import('./src/language.mjs')
+  systemLocale = app.getLocale()
+  const savedLanguage = await fs.readFile(languagePath(), 'utf8').then(JSON.parse).catch(() => null)
+  languageChoice = savedLanguage === languageAPI.systemChoice ||
+    languageAPI.languages.some(([code]) => code === savedLanguage) ? savedLanguage : null
+  locale = languageAPI.resolveLanguage(languageChoice, systemLocale)
+  t = key => languageAPI.translate(translations, locale, key)
+
   protocol.registerSource('folio', {
     routes: [
       { match: { host: 'app', path: '/src/' }, source: { type: 'directory', root: path.join(__dirname, 'src') } },
@@ -125,32 +186,35 @@ app.whenReady().then(() => {
   })
   let updates
   const action = (label, command, accelerator) => ({
-    label, accelerator, click: () => window.webContents.send('command', command)
+    label: t(label), accelerator, click: () => window.webContents.send('command', command)
   })
-  Menu.setApplicationMenu(Menu.buildFromTemplate([
-    { label: 'File', submenu: [
-      action('New PDF', 'new', 'CmdOrCtrl+N'), action('Open PDF…', 'open', 'CmdOrCtrl+O'),
+  rebuildMenu = () => Menu.setApplicationMenu(Menu.buildFromTemplate([
+    { label: t('File'), submenu: [
+      action('New PDF', 'new', 'CmdOrCtrl+N'), action('Open File…', 'open', 'CmdOrCtrl+O'),
       action('Save', 'save', 'CmdOrCtrl+S'), action('Save As…', 'save-as', 'CmdOrCtrl+Shift+S'),
-      { type: 'separator' }, { role: 'quit' }
+      { label: t('Export As'), submenu: officeExtensions.map(extension => action(formats[extension].label, 'export-' + extension)) },
+      { type: 'separator' }, { role: 'quit', label: t('Quit SioPDF') }
     ] },
-    { label: 'Edit', submenu: [
+    { label: t('Edit'), submenu: [
       action('Undo', 'undo', 'CmdOrCtrl+Z'), action('Redo', 'redo', 'CmdOrCtrl+Shift+Z'),
-      { type: 'separator' }, { role: 'cut' }, { role: 'copy' }, { role: 'paste' }, { role: 'selectAll' },
-      action('Find', 'search', 'CmdOrCtrl+F')
+      { type: 'separator' }, { role: 'cut', label: t('Cut') }, { role: 'copy', label: t('Copy') }, { role: 'paste', label: t('Paste') }, { role: 'selectAll', label: t('Select All') },
+      action('Find in PDF', 'search', 'CmdOrCtrl+F')
     ] },
-    { label: 'View', submenu: [
+    { label: t('View'), submenu: [
       action('Fit to Window', 'fit', 'CmdOrCtrl+0'), action('Zoom In', 'zoom-in', 'CmdOrCtrl+='),
-      action('Zoom Out', 'zoom-out', 'CmdOrCtrl+-'), { role: 'togglefullscreen' }
+      action('Zoom Out', 'zoom-out', 'CmdOrCtrl+-'), { role: 'togglefullscreen', label: t('Enter Full Screen') }
     ] },
-    { label: 'Page', submenu: [
+    { label: t('Page'), submenu: [
       action('New Page', 'add-page'), action('Delete Page', 'delete-page'),
       action('Move Page Up', 'page-up'), action('Move Page Down', 'page-down'),
       action('Rotate Page', 'rotate')
     ] },
-    { label: 'Help', submenu: [
-      { label: 'Check for Updates…', click: () => updates?.check() }
+    { label: t('Language'), submenu: [action('Choose your language', 'language')] },
+    { label: t('Help'), submenu: [
+      { label: t('Check for Updates…'), click: () => updates?.check() }
     ] }
   ]))
+  rebuildMenu()
   window = new BrowserWindow({
     width: 1260, height: 890, minWidth: 940, minHeight: 540, title: 'SioPDF',
     backgroundColor: '#191b20', icon: path.join(__dirname, 'src/assets/folio.png'),
@@ -161,7 +225,7 @@ app.whenReady().then(() => {
   window.on('close', event => {
     if (!dirty) return
     const choice = dialog.showMessageBoxSync(window, {
-      type: 'warning', message: 'Save your changes before closing?', buttons: ['Save', 'Discard', 'Cancel'],
+      type: 'warning', message: t('Save your changes before closing?'), buttons: ['Save', 'Discard', 'Cancel'].map(t),
       defaultId: 0, cancelId: 2, noLink: true
     })
     if (choice === 1) return
@@ -170,13 +234,13 @@ app.whenReady().then(() => {
   })
   updates = setupUpdates(window, ipcMain)
   window.loadURL('folio://app/src/index.html')
-  const opening = process.argv.slice(app.isPackaged ? 1 : 2).find(argument => path.extname(argument).toLowerCase() === '.pdf')
+  const opening = process.argv.slice(app.isPackaged ? 1 : 2).find(argument => ['pdf', ...officeExtensions].includes(fileExtension(argument)))
   if (opening) {
     window.webContents.once('did-finish-load', async () => {
       try {
-        window.webContents.send('open-file', await readPDF(opening))
+        window.webContents.send('open-file', await readDocument(opening))
       } catch (error) {
-        dialog.showErrorBox('Could not open PDF', error.message)
+        dialog.showErrorBox(t('Could not open document'), error.message)
       }
     })
   }

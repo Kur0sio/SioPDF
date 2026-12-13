@@ -59,6 +59,8 @@ export function fontString(style) {
   return `${style.italic ? 'italic ' : ''}${style.bold ? 'bold ' : ''}${style.size}px "${style.font}", sans-serif`
 }
 
+const graphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' })
+
 export function wrapLines(text, style, width, graphics = document.createElement('canvas').getContext('2d')) {
   graphics.font = fontString(style)
   const measure = value => graphics.measureText(value).width
@@ -72,7 +74,7 @@ export function wrapLines(text, style, width, graphics = document.createElement(
         line = ''
       }
       if (measure(line + token.trimEnd()) > width) {
-        for (const character of token) {
+        for (const { segment: character } of graphemes.segment(token)) {
           if (line && measure(line + character) > width) {
             lines.push({ text: line, justify: false })
             line = ''
@@ -97,18 +99,19 @@ export function drawText(context, text, style, x, y, width) {
   context.fillStyle = style.color
   context.strokeStyle = style.color
   context.textBaseline = 'top'
-  context.direction = /[\u0590-\u08ff]/u.test(text) ? 'rtl' : 'ltr'
   context.textAlign = 'left'
   context.lineWidth = Math.max(.55, style.size / 22)
   const lines = wrapLines(text, style, width, context)
   lines.forEach(({ text: line, justify }, index) => {
+    const firstLetter = line.match(/\p{L}/u)?.[0] || ''
+    context.direction = /[\p{Script=Arabic}\p{Script=Hebrew}]/u.test(firstLetter) ? 'rtl' : 'ltr'
     const measured = context.measureText(line).width
     const top = y + index * style.size * 1.2
     let left = x
     if (style.align === 'center') left += (width - measured) / 2
     if (style.align === 'right' || (style.align === 'left' && context.direction === 'rtl')) left += width - measured
     let lineWidth = measured
-    if (style.align === 'justify' && justify && line.trim().includes(' ')) {
+    if (style.align === 'justify' && context.direction === 'ltr' && justify && line.trim().includes(' ')) {
       const words = line.split(/\s+/u)
       const gap = (width - words.reduce((sum, word) => sum + context.measureText(word).width, 0)) / (words.length - 1)
       let position = left
@@ -298,7 +301,7 @@ export function pageTextItems(content, viewport) {
     return {
       x: matrix[4] + (Math.sin(angle) * fontSize * ascent),
       y: matrix[5] - (Math.cos(angle) * fontSize * ascent),
-      w: width, h: fontSize * 1.1, angle, text: item.str, fontSize,
+      w: width, h: fontSize * 1.1, angle, text: item.str, hasEOL: item.hasEOL, fontSize,
       family: font?.fontFamily || 'sans-serif'
     }
   })

@@ -1,3 +1,19 @@
+import { translate } from './language.mjs'
+
+let strings = {}
+let locale = 'en'
+
+export function setInterfaceLanguage(table, language) {
+  strings = table
+  locale = language
+  document.documentElement.lang = language
+  document.documentElement.dir = language === 'ar' ? 'rtl' : 'ltr'
+}
+
+export function t(key) {
+  return translate(strings, locale, key)
+}
+
 export const $ = (query, root = document) => root.querySelector(query)
 export const element = (name, properties = {}, ...children) => {
   const node = document.createElement(name)
@@ -30,8 +46,9 @@ const symbols = {
   paste: '<path d="M9 5H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-3"/><rect x="9" y="3" width="6" height="4" rx="1"/>'
 }
 
-export function button(label, action, icon, text = label) {
-  const node = element('button', { type: 'button', title: label, ariaLabel: label })
+export function button(label, action, icon, text = label, localize = true) {
+  const localLabel = localize ? t(label) : label
+  const node = element('button', { type: 'button', title: localLabel, ariaLabel: localLabel })
   if (action) node.dataset.action = action
   if (symbols[icon]) {
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
@@ -44,7 +61,7 @@ export function button(label, action, icon, text = label) {
     svg.setAttribute('aria-hidden', 'true')
     svg.innerHTML = symbols[icon]
     node.append(svg)
-  } else node.textContent = text
+  } else node.textContent = localize ? t(text) : text
   return node
 }
 
@@ -63,7 +80,7 @@ export function showFloating(node, x, y) {
 export function modal(title, body, actions = []) {
   const dialog = $('#dialog')
   if (dialog.open) dialog.close()
-  $('h2', dialog).textContent = title
+  $('h2', dialog).textContent = t(title)
   $('.dialog-body', dialog).replaceChildren(...body)
   $('.dialog-actions', dialog).replaceChildren(...actions)
   dialog.showModal()
@@ -72,11 +89,11 @@ export function modal(title, body, actions = []) {
 
 export function ask(title, message, { value = '', type = 'text', buttonText = 'Continue' } = {}) {
   return new Promise(resolve => {
-    const input = element(type === 'textarea' ? 'textarea' : 'input', { value, ariaLabel: title })
+    const input = element(type === 'textarea' ? 'textarea' : 'input', { value, ariaLabel: t(title), dir: 'auto' })
     if (type !== 'textarea') input.type = type
-    const submit = element('button', { type: 'submit', value: 'accept', textContent: buttonText, className: 'primary' })
-    const cancel = element('button', { type: 'submit', value: 'cancel', textContent: 'Cancel' })
-    const dialog = modal(title, [element('p', { textContent: message }), input], [cancel, submit])
+    const submit = element('button', { type: 'submit', value: 'accept', textContent: t(buttonText), className: 'primary' })
+    const cancel = element('button', { type: 'submit', value: 'cancel', textContent: t('Cancel') })
+    const dialog = modal(title, [element('p', { textContent: t(message) }), input], [cancel, submit])
     dialog.returnValue = 'cancel'
     dialog.addEventListener('close', () => resolve(dialog.returnValue === 'accept' ? input.value : null), { once: true })
     input.focus()

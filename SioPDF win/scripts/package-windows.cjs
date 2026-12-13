@@ -41,7 +41,7 @@ async function build() {
       name: metadata.name, version: metadata.version, main: metadata.main,
       productName: metadata.productName, description: metadata.description
     }))
-    for (const filename of ['main.cjs', 'preload.cjs', 'updates.cjs', 'src']) {
+    for (const filename of ['main.cjs', 'preload.cjs', 'office.cjs', 'updates.cjs', 'src']) {
       await fs.cp(path.join(project, filename), path.join(stage, filename), { recursive: true })
     }
     for (const [dependency, filenames] of Object.entries(runtimeFiles)) {

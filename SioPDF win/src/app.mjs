@@ -1,4 +1,5 @@
-import { $, element, button, toggle, showFloating, modal, ask } from './ui.mjs'
+import { $, element, button, toggle, showFloating, modal, ask, setInterfaceLanguage, t } from './ui.mjs'
+import { languages, systemChoice, resolveLanguage, translate } from './language.mjs'
 import {
   pdfjs, loadPDF, openDocument, saveDocument, defaultStyle, fonts, blankPage, uid, viewSize,
   wrapLines, itemHeight, pointsBounds, inRect, inkContains, glyphAnswers, pageTextItems,
@@ -17,12 +18,16 @@ const state = {
   pending: null, selected: null, editing: null, gesture: null, writing: null, readOnly: false
 }
 let pageObserver, thumbObserver, toastTimer, searchState, lastTextTap, openSequence = 0, saving = false
+const exportExtensions = ['docx', 'doc', 'word', 'odt', 'rtf', 'txt']
+let languageSettings
+let translations = {}
 const current = () => state.pages[state.page]
 const selectedItem = () => views.get(state.selected?.page)?.model.items.find(item => item.id === state.selected.id)
 const snapshot = () => structuredClone(state.pages)
 const dirty = () => state.lastSaved !== JSON.stringify(state.pages)
 const notify = message => {
-  $('#toast').textContent = typeof message === 'string' ? message : message.message
+  const text = typeof message === 'string' ? message : message.message
+  $('#toast').textContent = t(text.replace(/^Error invoking remote method '[^']+': Error: /u, ''))
   $('#toast').hidden = false
   clearTimeout(toastTimer)
   toastTimer = setTimeout(() => { $('#toast').hidden = true }, 4500)
@@ -72,17 +77,17 @@ function updateTools() {
   for (const view of views.values()) view.node.dataset.tool = state.pending ? 'place' : state.tool
   $('[data-action="delete-page"]').disabled = state.pages.length < 2 || state.readOnly
   $('[data-action="add-page"]').disabled = state.readOnly
-  $('#status').textContent = state.readOnly ? 'Password-protected PDF · read only' : state.pending ? 'Click the page to place the image. Esc cancels.'
+  $('#status').textContent = t(state.readOnly ? 'Password-protected PDF · read only' : state.pending ? 'Click the page to place the image. Esc cancels.'
     : state.tool === 'highlight' ? 'Drag to select text to highlight.'
     : state.mode === 'edit' ? 'Click original text or a text box to edit.'
-    : 'Select text or click a printed answer box or circle to mark it.'
+    : 'Select text or click a printed answer box or circle to mark it.')
 }
 
 function toolbar() {
-  const fileTools = [['Open PDF', 'open'], ['Save PDF', 'save'], ['Toggle sidebar', 'sidebar'], ['Undo', 'undo'], ['Redo', 'redo']]
+  const fileTools = [['Open File', 'open'], ['Save PDF', 'save'], ['Show or Hide Sidebar', 'sidebar'], ['Undo', 'undo'], ['Redo', 'redo']]
   $('#file-tools').append(...fileTools.map(([title, id]) => button(title, id, id)))
   const group = $('#markup-tools')
-  const tools = [['Highlighter','highlight'], ['Pen','pen'], ['Eraser','erase'], ['Add text','text'], ['Photo','photo'], ['Signature','signature']]
+  const tools = [['Highlight','highlight'], ['Pen','pen'], ['Erase','erase'], ['Text','text'], ['Add Photo','photo'], ['Signature','signature']]
   for (const [title, id] of tools) {
     const node = button(title, id, id)
     node.dataset.tool = id
@@ -93,7 +98,7 @@ function toolbar() {
     node.dataset.mode = id
     group.append(node)
   }
-  group.append(button('Page options', 'more', 'more'))
+  group.append(button('Page Actions', 'more', 'more'))
   makeFormat($('#format'))
 }
 
@@ -133,9 +138,9 @@ function makeFormat(container, popup = false) {
   container.classList.add('format')
   const group = (...children) => element('div', { className: 'format-group' }, ...children)
   function choices(label, key, entries) {
-    const control = element('select', { ariaLabel: label, title: label })
+    const control = element('select', { ariaLabel: t(label), title: t(label) })
     control.dataset.format = key
-    for (const [value, name] of entries) control.append(element('option', { value, textContent: name }))
+    for (const [value, name] of entries) control.append(element('option', { value, textContent: key === 'font' ? name : t(name) }))
     control.addEventListener('change', () => {
       if (key === 'preset') {
         const preset = { normal: [14, false], title: [30, true], heading: [22, true], subheading: [17, true] }[control.value]
@@ -144,12 +149,12 @@ function makeFormat(container, popup = false) {
     })
     return control
   }
-  const size = element('input', { type: 'number', min: '6', max: '144', ariaLabel: 'Font size', title: 'Font size' })
+  const size = element('input', { type: 'number', min: '6', max: '144', ariaLabel: t('Font Size'), title: t('Font Size') })
   size.dataset.format = 'size'
   size.addEventListener('change', () => setStyle({ size: Math.max(6, Math.min(144, Number(size.value) || 14)), preset: 'normal' }))
   const fontOptions = [
-    choices('Text style', 'preset', [['normal','Normal Text'], ['title','Title'], ['heading','Heading'], ['subheading','Subheading']]),
-    choices('Font', 'font', fonts.map(font => [font, font])), size
+    choices('Text Style', 'preset', [['normal','Normal Text'], ['title','Title'], ['heading','Heading 1'], ['subheading','Heading 2']]),
+    choices('Font Family', 'font', fonts.map(font => [font, font])), size
   ]
   if (popup) {
     const color = element('input', { type: 'color', ariaLabel: 'Text color' })
@@ -175,7 +180,7 @@ function makeFormat(container, popup = false) {
     })
   container.append(
     group(...fontOptions), group(...emphasis),
-    group(...['left','center','right','justify'].map(align => setting('Align ' + align, 'align', align, align))),
+    group(...['left','center','right','justify'].map(align => setting(align === 'justify' ? 'Justify' : 'Align ' + align[0].toUpperCase() + align.slice(1), 'align', align, align))),
     group(setting('Bulleted List', 'list', 'bullet', 'bullet'), setting('Numbered List', 'list', 'number', 'number'))
   )
   syncFormats(container)
@@ -190,8 +195,8 @@ function syncFormats(container = document) {
   }
 }
 
-function localButton(label, callback, icon, text) {
-  const node = button(label, null, icon, text)
+function localButton(label, callback, icon, text, localize = true) {
+  const node = button(label, null, icon, text, localize)
   node.addEventListener('pointerdown', event => event.preventDefault())
   node.addEventListener('click', () => Promise.resolve(callback()).catch(notify))
   return node
@@ -276,7 +281,7 @@ async function refreshRecent() {
   $('#recent').replaceChildren(...recent.map(({ name, folder }, index) => localButton(name, async () => {
     const file = await window.folio.openRecent(index)
     if (file) await openFile(file)
-  }, null, name)))
+  }, null, name, false)))
   for (const [index, child] of [...$('#recent').children].entries()) {
     child.append(element('small', { textContent: recent[index].folder }))
   }
@@ -302,15 +307,15 @@ async function openFile(file) {
   }
   if (task !== openSequence) return
   setDocument({ ...documentModel, token: file.token, name: file.name, readOnly: Boolean(password) })
-  await window.folio.remember(file.token)
+  if (file.token) await window.folio.remember(file.token)
 }
 
 async function canLeave() {
   commitEditors()
   if (!state.pages.length || !dirty()) return true
   const result = await new Promise(resolve => {
-    const actions = ['Cancel', 'Discard', 'Save'].map(text => element('button', { value: text, textContent: text, className: text === 'Save' ? 'primary' : '' }))
-    const dialog = modal('Save changes?', [element('p', { textContent: 'Your document has unsaved changes.' })], actions)
+    const actions = ['Cancel', 'Discard', 'Save'].map(text => element('button', { value: text, textContent: t(text), className: text === 'Save' ? 'primary' : '' }))
+    const dialog = modal('Save changes?', [element('p', { textContent: t('Your document has unsaved changes.') })], actions)
     dialog.returnValue = 'Cancel'
     dialog.addEventListener('close', () => resolve(dialog.returnValue), { once: true })
   })
@@ -355,6 +360,60 @@ async function save(copy = false) {
   }
 }
 
+async function exportDocument(extension) {
+  if (!state.pages.length || saving) return
+  commitEditors()
+  saving = true
+  try {
+    const { pdf, name } = state
+    const permissions = await pdf?.getPermissions()
+    if (permissions && !permissions.includes(pdfjs.PermissionFlag.COPY)) {
+      throw new Error('This PDF does not allow text extraction.')
+    }
+    const pages = []
+    for (const model of snapshot()) {
+      const blocks = []
+      const replacements = model.items.filter(item => item.kind === 'replacement')
+      const inserted = new Set()
+      if (model.sourceIndex) {
+        const page = await pdf.getPage(model.sourceIndex)
+        const content = await page.getTextContent()
+        const items = pageTextItems(content, page.getViewport({ scale: 1, rotation: model.rotation }))
+        let line = ''
+        for (const item of items) {
+          const replacement = replacements.find(mark => inRect({ x: item.x + item.w / 2, y: item.y + item.h / 2 }, mark.original))
+          if (!replacement) {
+            line += (line && !/\s$/u.test(line) && !/^\s/u.test(item.text) ? ' ' : '') + item.text
+          } else if (!inserted.has(replacement)) {
+            if (line) blocks.push(line.trimEnd())
+            line = replacement.text
+            inserted.add(replacement)
+          }
+          if (item.hasEOL && line) {
+            blocks.push(line.trimEnd())
+            line = ''
+          }
+        }
+        if (line) blocks.push(line.trimEnd())
+      }
+      if (model.writing) blocks.push(model.writing)
+      for (const item of model.items) {
+        if (['text', 'widget', 'replacement'].includes(item.kind) && item.text && !inserted.has(item)) {
+          blocks.push(item.text)
+        }
+      }
+      pages.push(blocks)
+    }
+    if (!pages.some(page => page.some(text => text.trim()))) {
+      throw new Error('There is no selectable text or added text to export.')
+    }
+    const exported = await window.folio.export({ extension, name, pages })
+    if (exported) notify(t('Exported {name}').replace('{name}', exported))
+  } finally {
+    saving = false
+  }
+}
+
 function fitScale(model) {
   const size = viewSize(model)
   return Math.max(.15, Math.min(3, (viewport.clientWidth - 54) / size.width, (viewport.clientHeight - 49) / size.height))
@@ -391,7 +450,8 @@ function buildPages(target = state.page) {
 
   for (const [index, model] of state.pages.entries()) {
     const size = viewSize(model)
-    const node = element('section', { className:'page', ariaLabel:`Page ${index + 1}` })
+    const pageLabel = t('Page %ld').replace('%ld', String(index + 1))
+    const node = element('section', { className:'page', ariaLabel:pageLabel })
     node.dataset.id = model.id
     node.dataset.tool = state.pending ? 'place' : state.tool
     node.style.width = size.width * state.scale + 'px'
@@ -402,11 +462,11 @@ function buildPages(target = state.page) {
     const objects = element('div', { className:'objects' })
     node.append(surface, textLayer, objects)
     const thumbnail = scaleCanvas(90, 90 * size.height / size.width)
-    const thumb = localButton(`Page ${index + 1}`, () => goTo(index), null, '')
+    const thumb = localButton(pageLabel, () => goTo(index), null, '', false)
     thumb.className = 'thumb'
     thumb.dataset.id = model.id
     thumb.draggable = true
-    thumb.append(thumbnail, element('span', { textContent:`Page ${index + 1}` }))
+    thumb.append(thumbnail, element('span', { textContent:pageLabel }))
     thumb.addEventListener('dragstart', event => event.dataTransfer.setData('text/plain', model.id))
     thumb.addEventListener('dragover', event => {
       if (state.readOnly) return
@@ -474,7 +534,7 @@ async function renderPage(view) {
 function setCurrent(index) {
   state.page = index
   $('#page-number').value = index + 1
-  $('#page-count').textContent = 'of ' + state.pages.length
+  $('#page-count').textContent = t('of %ld').replace('%ld', String(state.pages.length))
   for (const view of views.values()) toggle(view.thumb, view.model === current())
 }
 
@@ -737,11 +797,12 @@ function beginInline(view, item, existing) {
     applyEditorStyle()
   })
   input.addEventListener('keydown', event => {
+    if (event.isComposing) return
     if (event.key === 'Escape') {
       event.preventDefault()
       finishInline(true)
     }
-    if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
+    if (event.key === 'Enter' && !event.shiftKey) {
       event.preventDefault()
       finishInline()
     }
@@ -823,7 +884,8 @@ function startWriting(view, point, end = false) {
       documentChanged()
     }
   }
-  input.addEventListener('input', () => {
+  input.addEventListener('input', event => {
+    if (event.isComposing) return
     if (overflow(input.value)) {
       input.value = state.writing.lastValue
       notify('This page is full. Press Enter at the end to continue on a new page.')
@@ -833,11 +895,12 @@ function startWriting(view, point, end = false) {
     followWritingCaret(view, input)
   })
   input.addEventListener('keydown', event => {
+    if (event.isComposing) return
     if (event.key === 'Escape') {
       event.preventDefault()
       finishWriting()
     }
-    if (event.key === 'Enter' && !event.isComposing && input.selectionEnd === input.value.length
+    if (event.key === 'Enter' && input.selectionEnd === input.value.length
       && input.selectionStart === input.selectionEnd && overflow(input.value + '\n')) {
       event.preventDefault()
       setCurrent(state.pages.indexOf(view.model))
@@ -1327,8 +1390,8 @@ async function photoWorkshop(asset, signature = false) {
     })
   )
   update()
-  const cancel = element('button', { value:'cancel', textContent:'Cancel' })
-  const apply = element('button', { value:'apply', textContent:signature ? 'Continue' : 'Apply', className:'primary' })
+  const cancel = element('button', { value:'cancel', textContent:t('Cancel') })
+  const apply = element('button', { value:'apply', textContent:t(signature ? 'Continue' : 'Apply'), className:'primary' })
   return new Promise(resolve => {
     const dialog = modal(signature ? 'Prepare signature' : 'Edit Photo', [caption, preview, tools], [cancel, apply])
     dialog.returnValue = 'cancel'
@@ -1417,11 +1480,11 @@ async function signaturesMenu() {
   ]
   const list = entries.map(entry => element('div', { className:'signature-row' },
     element('img', { src:entry.src, alt:'' }),
-    localButton(entry.name, () => { $('#dialog').close(); pendingImage(entry) }),
+    localButton(entry.name, () => { $('#dialog').close(); pendingImage(entry) }, null, entry.name, false),
     localButton('Delete ' + entry.name, async () => {
       const confirmed = await new Promise(resolve => {
-        const cancel = element('button', { value:'cancel', textContent:'Cancel' })
-        const remove = element('button', { value:'delete', textContent:'Delete' })
+        const cancel = element('button', { value:'cancel', textContent:t('Cancel') })
+        const remove = element('button', { value:'delete', textContent:t('Delete') })
         const dialog = modal('Delete saved signature?', [element('p', { textContent:`Remove “${entry.name}” from the signature menu?` })], [cancel, remove])
         dialog.returnValue = 'cancel'
         dialog.addEventListener('close', () => resolve(dialog.returnValue === 'delete'), { once:true })
@@ -1441,8 +1504,8 @@ function maybeTutorial(kind) {
   seenTutorial.add(kind)
   const video = element('video', { controls:true, autoplay:true, src: kind === 'photo' ? './assets/PhotoEditingTutorial.mp4' : './assets/PrintedAnswersTutorial.mp4' })
   const skip = element('input', { type:'checkbox' })
-  const label = element('label', {}, skip, ' Don’t show this again')
-  const close = element('button', { value:'close', className:'primary', textContent:'Done' })
+  const label = element('label', {}, skip, ' ' + t('Don’t show this again'))
+  const close = element('button', { value:'close', className:'primary', textContent:t('Done') })
   const dialog = modal(tutorialTitles[kind], [video, label], [close])
   dialog.addEventListener('close', () => {
     video.pause()
@@ -1471,6 +1534,7 @@ async function search() {
 }
 
 const commands = {
+  language: () => chooseLanguage(false),
   open: async () => openFile(await window.folio.open()),
   new: async () => {
     if (await canLeave()) {
@@ -1550,10 +1614,77 @@ function setMode(mode) {
   updateTools()
 }
 
-toolbar()
-refreshRecent().catch(notify)
-window.folio.onCommand(action => Promise.resolve(commands[action]?.()).catch(notify))
-window.folio.onOpen(file => openFile(file).catch(notify))
+function localizeStaticInterface() {
+  for (const node of document.querySelectorAll('#welcome p, #welcome button, #welcome h2, #page-tools strong')) {
+    node.textContent = t(node.textContent.trim())
+  }
+  const keys = {
+    'Find next': 'Next Match', 'Add page': 'New Page', 'Delete page': 'Delete Page',
+    'Previous page': 'Previous Page', 'Next page': 'Next Page',
+    'Fit to window': 'Fit to Window', 'Zoom out': 'Zoom Out', 'Zoom in': 'Zoom In'
+  }
+  for (const node of document.querySelectorAll('[title], [placeholder], [aria-label]')) {
+    for (const attribute of ['title', 'placeholder', 'aria-label']) {
+      const value = node.getAttribute(attribute)
+      if (value) node.setAttribute(attribute, t(keys[value] ?? value))
+    }
+  }
+}
+
+async function chooseLanguage(firstLaunch) {
+  if ($('#dialog').open) return
+  const choices = [[systemChoice, t('Use System Language')], ...languages]
+  const select = element('select', { ariaLabel: t('Language') },
+    ...choices.map(([value, name]) => element('option', { value, textContent: name, dir: 'auto' })))
+  select.value = languageSettings.choice || systemChoice
+  const body = element('div', { className:'language-options' }, select)
+  const next = element('button', { type:'submit', value:'apply', className:'primary', textContent:t('Continue') })
+  const actions = firstLaunch ? [next] : [
+    element('button', { type:'submit', value:'cancel', textContent:t('Cancel') }), next
+  ]
+  const dialog = modal('Choose your language', [body], actions)
+  const close = $('header button', dialog)
+  const preventCancel = event => event.preventDefault()
+  close.hidden = firstLaunch
+  if (firstLaunch) dialog.addEventListener('cancel', preventCancel)
+  dialog.returnValue = 'cancel'
+  select.focus()
+  await new Promise(resolve => dialog.addEventListener('close', resolve, { once:true }))
+  close.hidden = false
+  dialog.removeEventListener('cancel', preventCancel)
+  if (dialog.returnValue !== 'apply' || languageSettings.choice === select.value) return
+  const locale = await window.folio.setLanguage(select.value)
+  languageSettings.choice = select.value
+  if (firstLaunch) {
+    languageSettings.locale = locale
+    setInterfaceLanguage(translations, locale)
+  } else {
+    const nextLocale = resolveLanguage(select.value, languageSettings.systemLocale)
+    notify(translate(translations, nextLocale, 'Restart SioPDF to apply the language change.'))
+  }
+}
+
+async function initializeInterface() {
+  const [settings, table] = await Promise.all([
+    window.folio.language(),
+    fetch('./assets/interface-translations.json').then(response => response.json()).catch(() => ({}))
+  ])
+  languageSettings = settings
+  translations = table
+  setInterfaceLanguage(table, settings.locale)
+  if (!settings.choice) await chooseLanguage(true)
+  localizeStaticInterface()
+  toolbar()
+  refreshRecent().catch(notify)
+}
+
+const interfaceReady = initializeInterface()
+interfaceReady.catch(notify)
+window.folio.onCommand(action => interfaceReady.then(() => {
+  const extension = action.startsWith('export-') ? action.slice(7) : ''
+  return exportExtensions.includes(extension) ? exportDocument(extension) : commands[action]?.()
+}).catch(notify))
+window.folio.onOpen(file => interfaceReady.then(() => openFile(file)).catch(notify))
 
 document.addEventListener('pointerdown', event => {
   if (!event.target.closest('#context, #palette, [data-action="more"], button[data-tool]') && !event.target.closest('dialog')) {
