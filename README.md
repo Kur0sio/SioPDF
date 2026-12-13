@@ -6,8 +6,8 @@ SioPDF is a free desktop PDF editor for macOS and Windows. Edit text in place, m
 
 | Platform | Download | Installation |
 | --- | --- | --- |
-| macOS 13 or later | [Download DMG](https://github.com/Kur0sio/SioPDF/releases/download/1.2.0/SioPDF.1.2.0.Installer.dmg) | Open the disk image and drag **SioPDF** into **Applications**. |
-| Windows (64-bit) | [Download Windows Setup](https://github.com/Kur0sio/SioPDF/releases/download/1.2.0/SioPDF-Windows-x64-Setup.exe) | Run Setup and choose an install location. You can also create a desktop shortcut. |
+| macOS 13 or later | [Download DMG](https://github.com/Kur0sio/SioPDF/releases/download/v1.3.1/SioPDF.1.3.1.Installer.dmg) | Open the disk image and drag **SioPDF** into **Applications**. |
+| Windows (64-bit) | [Download Windows Setup](https://github.com/Kur0sio/SioPDF/releases/latest/download/SioPDF-Windows-x64-Setup.exe) | Run Setup and choose an install location. You can also create a desktop shortcut. |
 
 The current macOS build is not notarized, and the Windows installer is unsigned. macOS Gatekeeper can block first launch, and Windows may show an unknown publisher warning.
 
