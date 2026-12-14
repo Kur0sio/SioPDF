@@ -1,6 +1,6 @@
 # SioPDF
 
-SioPDF is a free desktop PDF editor for macOS and Windows. Edit text in place, mark up documents, add images and signatures, and organize pages. Start with an existing PDF or create a writable document from scratch.
+SioPDF is a free, open-source desktop PDF editor for macOS and Windows. Edit text in place, mark up documents, add images and signatures, and organize pages. Start with an existing PDF or create a writable document from scratch.
 
 ## Download and install
 
@@ -83,3 +83,7 @@ See the [Windows build instructions](SioPDF%20win/README.md#build-or-run-from-so
 Include the SioPDF version, your operating system version, and the steps to reproduce the issue. If it only happens with a specific PDF, attach a sample with personal information removed. 
 
 [Open a GitHub issue](https://github.com/Kur0sio/SioPDF/issues/new)
+
+## License
+
+SioPDF is released under the [MIT License](LICENSE). Third-party components retain their own licenses.
